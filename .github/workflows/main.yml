@@ -54,7 +54,12 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
       - name: Run tests
-        run: flutter test
+        run: |
+          if [ -d "test" ] && [ -n "$(find test -name '*_test.dart' -print -quit)" ]; then
+            flutter test
+          else
+            echo "No test files found, skipping flutter test."
+          fi
 
   build_and_release_android:
     name: Build Android & Release
