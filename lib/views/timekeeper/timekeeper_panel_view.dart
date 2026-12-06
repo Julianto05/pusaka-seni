@@ -5,17 +5,6 @@ import '../../models/scoring_models.dart';
 import '../../services/gelanggang_sync_service.dart';
 import '../../theme/app_theme.dart';
 
-enum TimeCategoryMode {
-  standar('Standar (03:00)', 180),
-  tanganKosong('Tangan Kosong (01:20)', 80),
-  senjata('Senjata (01:40)', 100);
-
-  final String title;
-  final int durationSeconds;
-
-  const TimeCategoryMode(this.title, this.durationSeconds);
-}
-
 enum TimerStatus { standby, running, paused, stopped }
 
 class TimekeeperPanelView extends StatefulWidget {
@@ -34,7 +23,7 @@ class TimekeeperPanelView extends StatefulWidget {
 
 class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
   late String _arenaCode;
-  TimeCategoryMode _selectedMode = TimeCategoryMode.standar;
+  int _targetDurationSeconds = 180;
   late int _remainingSeconds;
   TimerStatus _status = TimerStatus.standby;
   bool _isFullScreen = false;
@@ -74,18 +63,12 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
   void _syncStateFromService() {
     final sync = GelanggangSyncService.instance;
     final state = sync.getArenaState(_arenaCode);
+    _targetDurationSeconds = state.targetDurationSeconds;
     _remainingSeconds = state.timerRemainingSeconds;
     _status = TimerStatus.values.firstWhere(
       (s) => s.name == state.timerStatus,
       orElse: () => TimerStatus.standby,
     );
-    for (final mode in TimeCategoryMode.values) {
-      if (mode.title == state.timerModeTitle ||
-          mode.durationSeconds == state.targetDurationSeconds) {
-        _selectedMode = mode;
-        break;
-      }
-    }
   }
 
   void _handleGelanggangSync() {
@@ -118,15 +101,6 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
     }
   }
 
-  void _switchMode(TimeCategoryMode mode) {
-    if (_status == TimerStatus.running) return;
-    GelanggangSyncService.instance.timekeeperSwitchMode(
-      durationSeconds: mode.durationSeconds,
-      modeTitle: mode.title,
-      arenaCode: _arenaCode,
-    );
-  }
-
   void _startTimer() =>
       GelanggangSyncService.instance.timekeeperStartTimer(arenaCode: _arenaCode);
   void _pauseTimer() =>
@@ -147,8 +121,9 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
 
   @override
   Widget build(BuildContext context) {
-    final int elapsed = math.max(0, _selectedMode.durationSeconds - _remainingSeconds);
-    final double progress = (_remainingSeconds / _selectedMode.durationSeconds).clamp(0.0, 1.0);
+    final int safeTarget = _targetDurationSeconds > 0 ? _targetDurationSeconds : 180;
+    final int elapsed = math.max(0, safeTarget - _remainingSeconds);
+    final double progress = (_remainingSeconds / safeTarget).clamp(0.0, 1.0);
 
     return ListenableBuilder(
       listenable: AppThemeController.instance,
@@ -176,12 +151,11 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                               constraints.maxWidth > constraints.maxHeight);
 
                       if (isWide) {
-                        return Row(
+                        return Column(
                           children: [
-                            Expanded(flex: 4, child: _buildPresetsAndAthleteCard()),
-                            const SizedBox(width: 12),
+                            _buildAthleteInfoCard(),
+                            const SizedBox(height: 12),
                             Expanded(
-                              flex: 6,
                               child: _buildCountdownAndActionsCard(elapsed, progress),
                             ),
                           ],
@@ -195,7 +169,7 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                           children: [
                             _buildCountdownAndActionsCard(elapsed, progress, isCompact: true),
                             const SizedBox(height: 12),
-                            _buildPresetsAndAthleteCard(isCompact: true),
+                            _buildAthleteInfoCard(),
                           ],
                         ),
                       );
@@ -211,199 +185,96 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
     );
   }
 
-  Widget _buildPresetsAndAthleteCard({bool isCompact = false}) {
-    Widget buildContent({bool useSpacer = false}) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: useSpacer ? MainAxisSize.max : MainAxisSize.min,
+  Widget _buildAthleteInfoCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: AppDecorations.card(radius: 20),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(Icons.tune_rounded, color: AppColors.teal, size: 17),
-              SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  'Kategori Durasi Waktu',
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'PESILAT TAMPIL SAAT INI',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textMuted,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        _athlete.partai.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _athlete.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          ...TimeCategoryMode.values.map((mode) {
-            final isSelected = _selectedMode == mode;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: InkWell(
-                onTap: () => _switchMode(mode),
-                borderRadius: BorderRadius.circular(12),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.tealSoft
-                        : AppColors.surfaceSoft,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isSelected ? AppColors.teal : AppColors.border,
-                      width: isSelected ? 1.5 : 1.0,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          mode.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: isSelected
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: isSelected
-                                ? AppColors.tealText
-                                : AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                      if (isSelected) ...[
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          color: AppColors.teal,
-                          size: 16,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }),
-
-          if (useSpacer) const Spacer(),
-          const SizedBox(height: 8),
-
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: AppDecorations.softTile(radius: 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'PESILAT TAMPIL SAAT INI',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textMuted,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              _athlete.partai.toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _athlete.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      Text(
-                        '${_athlete.kontingen} • ${_category.title}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.sky,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Tooltip(
-                  message: 'Partai dikontrol oleh Dewan Pertandingan',
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppColors.emeraldSoft,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.emeraldBorder),
-                    ),
-                    child: const Icon(
-                      Icons.lock_outline_rounded,
-                      color: AppColors.emerald,
-                      size: 14,
-                    ),
+                Text(
+                  '${_athlete.kontingen} • ${_category.title}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.sky,
                   ),
                 ),
               ],
             ),
           ),
-        ],
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: AppDecorations.card(radius: 22),
-      child: isCompact
-          ? buildContent(useSpacer: false)
-          : LayoutBuilder(
-              builder: (context, cardConstraints) {
-                if (cardConstraints.maxHeight >= 310) {
-                  return buildContent(useSpacer: true);
-                }
-                return SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: buildContent(useSpacer: false),
-                );
-              },
+          const SizedBox(width: 10),
+          Tooltip(
+            message: 'Partai & durasi dikontrol oleh Dewan Pertandingan',
+            child: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: AppColors.emeraldSoft,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: AppColors.emeraldBorder),
+              ),
+              child: const Icon(
+                Icons.lock_outline_rounded,
+                color: AppColors.emerald,
+                size: 16,
+              ),
             ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -514,7 +385,7 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              'Waktu Berjalan: ${_formatTime(elapsed)} / Target: ${_formatTime(_selectedMode.durationSeconds)}',
+              'Waktu Berjalan: ${_formatTime(elapsed)} / Target: ${_formatTime(_targetDurationSeconds)}',
               style: TextStyle(
                 fontSize: 11.5,
                 color: AppColors.textSecondary,
@@ -802,7 +673,7 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                     border: Border.all(color: AppColors.tealBorder),
                   ),
                   child: Text(
-                    _formatTime(_selectedMode.durationSeconds),
+                    _formatTime(_targetDurationSeconds),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,

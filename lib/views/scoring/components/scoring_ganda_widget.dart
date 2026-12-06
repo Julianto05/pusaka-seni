@@ -38,7 +38,8 @@ class ScoringGandaWidget extends StatefulWidget {
     required this.onSubmitScores,
   });
 
-  static const double baseScore = 9.90;
+  static const double baseScore = 9.10;
+  static const double maxTotalScore = 10.00;
 
   static final List<double> values30 = List.generate(
     30,
@@ -54,12 +55,12 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final double totalPenalty =
+    final double totalAddition =
         (widget.attackDefense ?? 0.0) +
         (widget.firmnessHarmony ?? 0.0) +
         (widget.soulfulness ?? 0.0);
-    final double totalScore = (ScoringGandaWidget.baseScore - totalPenalty)
-        .clamp(0.0, ScoringGandaWidget.baseScore);
+    final double totalScore = (ScoringGandaWidget.baseScore + totalAddition)
+        .clamp(ScoringGandaWidget.baseScore, ScoringGandaWidget.maxTotalScore);
     final bool allFilled =
         widget.attackDefense != null &&
         widget.firmnessHarmony != null &&
@@ -235,16 +236,12 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
               ),
               const SizedBox(height: 1),
               Text(
-                value != null
-                    ? (value > 0 ? '-${value.toStringAsFixed(2)}' : '0.00')
-                    : 'Belum',
+                value != null ? '+${value.toStringAsFixed(2)}' : 'Belum',
                 style: TextStyle(
                   fontSize: 10,
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.w800,
-                  color: value != null
-                      ? (value > 0 ? AppColors.primary : AppColors.emerald)
-                      : AppColors.textMuted,
+                  color: value != null ? color : AppColors.textMuted,
                 ),
               ),
             ],
@@ -270,7 +267,7 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
     return _buildAspectCard(
       stepNumber: '1',
       title: 'Teknik Serang Bela',
-      subtitle: 'Pengurangan Penalti (0.01 - 0.30)',
+      subtitle: 'Penambahan Nilai (0.01 - 0.30)',
       value: widget.attackDefense,
       themeColor: AppColors.emerald,
       onSelect: widget.onSelectAttackDefense,
@@ -281,7 +278,7 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
     return _buildAspectCard(
       stepNumber: '2',
       title: 'Kemantapan & Keselarasan',
-      subtitle: 'Pengurangan Penalti (0.01 - 0.30)',
+      subtitle: 'Penambahan Nilai (0.01 - 0.30)',
       value: widget.firmnessHarmony,
       themeColor: AppColors.sky,
       onSelect: widget.onSelectFirmnessHarmony,
@@ -292,7 +289,7 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
     return _buildAspectCard(
       stepNumber: '3',
       title: 'Penjiwaan & Karakter',
-      subtitle: 'Pengurangan Penalti (0.01 - 0.30)',
+      subtitle: 'Penambahan Nilai (0.01 - 0.30)',
       value: widget.soulfulness,
       themeColor: AppColors.amber,
       onSelect: widget.onSelectSoulfulness,
@@ -320,7 +317,8 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
         widget.onRequireReady?.call();
         return;
       }
-      final next = ((value ?? 0.0) + delta).clamp(0.00, 0.30);
+      final base = value ?? (delta > 0 ? 0.00 : 0.01);
+      final next = (base + delta).clamp(0.01, 0.30);
       onSelect(double.parse(next.toStringAsFixed(2)));
     }
 
@@ -399,75 +397,30 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: value != null
-                      ? (value > 0
-                            ? AppColors.primarySoft
-                            : AppColors.emeraldSoft)
+                      ? themeColor.withValues(alpha: 0.14)
                       : AppColors.surfaceSoft,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: value != null
-                        ? (value > 0
-                              ? AppColors.primaryBorder
-                              : AppColors.emeraldBorder)
+                        ? themeColor.withValues(alpha: 0.45)
                         : AppColors.border,
                   ),
                 ),
                 child: Text(
-                  value != null
-                      ? (value > 0 ? '-${value.toStringAsFixed(2)}' : '0.00')
-                      : 'Belum',
+                  value != null ? '+${value.toStringAsFixed(2)}' : 'Belum',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     fontFamily: 'monospace',
-                    color: value != null
-                        ? (value > 0
-                              ? AppColors.primary
-                              : AppColors.emeraldText)
-                        : AppColors.textMuted,
+                    color: value != null ? themeColor : AppColors.textMuted,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
 
-          // 0.00 Tanpa Penalti Button
-          InkWell(
-            onTap: () => onChanged(0.0),
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 4.5),
-              decoration: BoxDecoration(
-                color: value == 0.0
-                    ? AppColors.emeraldSoft
-                    : AppColors.surfaceSoft,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: value == 0.0 ? AppColors.emerald : AppColors.border,
-                  width: value == 0.0 ? 1.3 : 1.0,
-                ),
-              ),
-              child: Center(
-                child: Text(
-                  '0.00 (Tanpa Penalti / Sempurna)',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: value == 0.0
-                        ? FontWeight.w800
-                        : FontWeight.w600,
-                    color: value == 0.0
-                        ? AppColors.emeraldText
-                        : AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 5),
-
-          // 30 Buttons Grid (5 cols x 6 rows)
+          // 30 Buttons Grid (5 cols x 6 rows: +0.01 s/d +0.30)
           Expanded(
             child: GridView.builder(
               physics: const BouncingScrollPhysics(),
@@ -475,7 +428,7 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                 crossAxisCount: 5,
                 mainAxisSpacing: 4,
                 crossAxisSpacing: 4,
-                childAspectRatio: 2.1,
+                childAspectRatio: 2.0,
               ),
               itemCount: ScoringGandaWidget.values30.length,
               itemBuilder: (context, index) {
@@ -487,19 +440,15 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                   borderRadius: BorderRadius.circular(7),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.primary
-                          : AppColors.surfaceSoft,
+                      color: isSelected ? themeColor : AppColors.surfaceSoft,
                       borderRadius: BorderRadius.circular(7),
                       border: Border.all(
-                        color: isSelected
-                            ? AppColors.primary
-                            : AppColors.border,
+                        color: isSelected ? themeColor : AppColors.border,
                       ),
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.3),
+                                color: themeColor.withValues(alpha: 0.3),
                                 blurRadius: 5,
                               ),
                             ]
@@ -507,9 +456,9 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                     ),
                     child: Center(
                       child: Text(
-                        '-${v.toStringAsFixed(2)}',
+                        '+${v.toStringAsFixed(2)}',
                         style: TextStyle(
-                          fontSize: 9,
+                          fontSize: 9.5,
                           fontWeight: isSelected
                               ? FontWeight.w800
                               : FontWeight.w600,
@@ -571,21 +520,21 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
+                      color: AppColors.emeraldSoft,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.primaryBorder),
+                      border: Border.all(color: AppColors.emeraldBorder),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.add, size: 12, color: AppColors.primary),
+                        Icon(Icons.add, size: 12, color: AppColors.emerald),
                         SizedBox(width: 2),
                         Text(
                           '0.01',
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.primaryText,
+                            color: AppColors.emeraldText,
                           ),
                         ),
                       ],
@@ -631,17 +580,17 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                   ),
                   Text(
                     ScoringGandaWidget.baseScore.toStringAsFixed(2),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
                       fontFamily: 'monospace',
-                      color: AppColors.emerald,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const Text(
-                    ' - ',
+                    ' + ',
                     style: TextStyle(
-                      color: AppColors.primary,
+                      color: AppColors.emerald,
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                     ),
@@ -655,14 +604,14 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                       fontWeight: FontWeight.w800,
                       fontFamily: 'monospace',
                       color: (widget.attackDefense ?? 0.0) > 0
-                          ? AppColors.primary
+                          ? AppColors.emeraldText
                           : AppColors.textMuted,
                     ),
                   ),
                   const Text(
-                    ' - ',
+                    ' + ',
                     style: TextStyle(
-                      color: AppColors.primary,
+                      color: AppColors.emerald,
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                     ),
@@ -676,14 +625,14 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                       fontWeight: FontWeight.w800,
                       fontFamily: 'monospace',
                       color: (widget.firmnessHarmony ?? 0.0) > 0
-                          ? AppColors.primary
+                          ? AppColors.skyText
                           : AppColors.textMuted,
                     ),
                   ),
                   const Text(
-                    ' - ',
+                    ' + ',
                     style: TextStyle(
-                      color: AppColors.primary,
+                      color: AppColors.emerald,
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                     ),
@@ -697,7 +646,7 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                       fontWeight: FontWeight.w800,
                       fontFamily: 'monospace',
                       color: (widget.soulfulness ?? 0.0) > 0
-                          ? AppColors.primary
+                          ? AppColors.amberText
                           : AppColors.textMuted,
                     ),
                   ),

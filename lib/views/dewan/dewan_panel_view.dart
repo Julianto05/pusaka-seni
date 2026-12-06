@@ -201,7 +201,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
         _juriScores.add(
           JuriScoreState(
             juriNumber: i,
-            score: (val['score'] as num?)?.toDouble() ?? 9.90,
+            score: (val['score'] as num?)?.toDouble() ?? state.defaultBaseScore,
             isSubmitted: isSub,
             status: status,
             currentJurus: (val['currentJurus'] as num?)?.toInt(),
@@ -1015,6 +1015,108 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 8),
+
+          // Duration Category Selector (Controlled by Dewan -> Synced to Timekeeper & Juri)
+          Builder(
+            builder: (context) {
+              final arenaState = sync.getArenaState(_arenaCode);
+              final selectedMode = TimeCategoryMode.fromSync(
+                modeTitle: arenaState.timerModeTitle,
+                durationSeconds: arenaState.targetDurationSeconds,
+              );
+              final bool isTimerRunning =
+                  arenaState.timerStatus.toLowerCase() == 'running';
+
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: AppDecorations.softTile(radius: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.timer_rounded,
+                      size: 15,
+                      color: AppColors.teal,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Durasi Waktu:',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Tooltip(
+                        message: isTimerRunning
+                            ? 'Hentikan/jeda timer terlebih dahulu untuk mengubah durasi'
+                            : 'Pilih kategori durasi waktu (tersinkron otomatis ke Time Keeper & Juri)',
+                        child: Container(
+                          height: 30,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isTimerRunning
+                                  ? AppColors.border
+                                  : AppColors.tealBorder,
+                            ),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<TimeCategoryMode>(
+                              value: selectedMode,
+                              isExpanded: true,
+                              isDense: true,
+                              dropdownColor: AppColors.surface,
+                              icon: Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 18,
+                                color: isTimerRunning
+                                    ? AppColors.textMuted
+                                    : AppColors.teal,
+                              ),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: isTimerRunning
+                                    ? AppColors.textMuted
+                                    : AppColors.textPrimary,
+                              ),
+                              items: TimeCategoryMode.values.map((mode) {
+                                return DropdownMenuItem<TimeCategoryMode>(
+                                  value: mode,
+                                  child: Text(
+                                    mode.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: isTimerRunning
+                                  ? null
+                                  : (mode) {
+                                      if (mode == null) return;
+                                      GelanggangSyncService.instance
+                                          .timekeeperSwitchMode(
+                                            durationSeconds:
+                                                mode.durationSeconds,
+                                            modeTitle: mode.title,
+                                            arenaCode: _arenaCode,
+                                          );
+                                    },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: 10),
 

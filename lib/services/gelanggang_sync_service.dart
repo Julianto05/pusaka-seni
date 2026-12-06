@@ -71,9 +71,11 @@ class GelanggangArenaState {
     _initJuriScores();
   }
 
+  double get defaultBaseScore => category.initialBaseScore;
+
   Map<String, dynamic> _defaultJuriEntry() => {
-    'score': 9.90,
-    'kebenaran': 9.90,
+    'score': defaultBaseScore,
+    'kebenaran': defaultBaseScore,
     'kemantapan': null,
     'currentJurus': null,
     'totalJurus': null,
@@ -148,7 +150,7 @@ class GelanggangArenaState {
     for (int i = 1; i <= activeJuriCount; i++) {
       final j = juriScores[i];
       if (j != null) {
-        scores.add((j['score'] as num?)?.toDouble() ?? 9.90);
+        scores.add((j['score'] as num?)?.toDouble() ?? defaultBaseScore);
       }
     }
     return scores;
@@ -156,7 +158,7 @@ class GelanggangArenaState {
 
   double calculateJuriMedian() {
     final scores = _activeJuriScoreValues();
-    if (scores.isEmpty) return 9.90;
+    if (scores.isEmpty) return defaultBaseScore;
     scores.sort();
     final int n = scores.length;
     if (n % 2 == 1) {
@@ -670,7 +672,8 @@ class GelanggangSyncService extends ChangeNotifier {
       'st': entry['status']?.toString() ?? 'not_ready',
       'sub': entry['submitted'] == true ? 1 : 0,
       'kb': double.parse(
-        ((entry['kebenaran'] as num?)?.toDouble() ?? 9.90).toStringAsFixed(2),
+        ((entry['kebenaran'] as num?)?.toDouble() ?? state.defaultBaseScore)
+            .toStringAsFixed(2),
       ),
       'dev': overrideDeviceId ?? (state.claimedJuriDevices[juriNumber] ?? ''),
     };
@@ -804,7 +807,8 @@ class GelanggangSyncService extends ChangeNotifier {
   }) {
     final state = _ensureArenaState(arenaCode);
     final entry = state.juriScores[juriNumber] ?? state._defaultJuriEntry();
-    final score = (entry['score'] as num?)?.toDouble() ?? 9.90;
+    final score =
+        (entry['score'] as num?)?.toDouble() ?? state.defaultBaseScore;
     final status = entry['status']?.toString() ?? 'not_ready';
     final currentJurus = entry['currentJurus'];
     final String label;
@@ -1170,7 +1174,8 @@ class GelanggangSyncService extends ChangeNotifier {
       if (state.matchVersion.isEmpty || remoteMk == state.matchVersion) {
         final remoteStatus = data['st']?.toString() ?? 'not_ready';
         final remoteSub = data['sub'] == 1 || data['sub'] == true;
-        final remoteScore = (rec['nilai'] as num?)?.toDouble() ?? 9.90;
+        final remoteScore =
+            (rec['nilai'] as num?)?.toDouble() ?? state.defaultBaseScore;
         final remoteKebenaran = (data['kb'] as num?)?.toDouble() ?? remoteScore;
         final remoteKemantapan = (data['km'] as num?)?.toDouble();
         final remoteCurrentJurus = (data['cj'] as num?)?.toInt();
@@ -1364,7 +1369,7 @@ class GelanggangSyncService extends ChangeNotifier {
           athleteDocId: athlete.documentId,
           poolDocId: athlete.poolDocId,
           penilai: 'dewan',
-          nilai: 9.90,
+          nilai: state.defaultBaseScore,
           keterangan:
               'Partai Dimulai oleh Dewan (${athlete.partai}) di $targetArena',
         );
@@ -1509,7 +1514,7 @@ class GelanggangSyncService extends ChangeNotifier {
     if (current['submitted'] == true) return;
     state.juriScores[juriNumber] = {
       ...current,
-      'score': currentScore ?? current['score'] ?? 9.90,
+      'score': currentScore ?? current['score'] ?? state.defaultBaseScore,
       'currentJurus': currentJurus ?? current['currentJurus'],
       'totalJurus': totalJurus ?? current['totalJurus'],
       'jurusLabel': jurusLabel ?? current['jurusLabel'],
@@ -1730,7 +1735,9 @@ class GelanggangSyncService extends ChangeNotifier {
     if (cloudSyncEnabled && state.athlete.documentId.isNotEmpty) {
       final nilaiJuriMap = <String, double>{};
       for (int i = 1; i <= state.activeJuriCount; i++) {
-        final s = (state.juriScores[i]?['score'] as num?)?.toDouble() ?? 9.90;
+        final s =
+            (state.juriScores[i]?['score'] as num?)?.toDouble() ??
+            state.defaultBaseScore;
         nilaiJuriMap['juri $i'] = double.parse(s.toStringAsFixed(2));
       }
       final int elapsed = math.max(

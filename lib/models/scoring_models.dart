@@ -11,6 +11,11 @@ enum SeniCategory {
 
   const SeniCategory(this.title, this.isBaku);
 
+  /// Nilai awal penampilan:
+  /// - Seni Baku (Tunggal & Beregu): 9.90 (sistem pengurangan salah jurus + kemantapan)
+  /// - Seni Ganda & Solo Kreatif: 9.10 (sistem penambahan nilai 0.01 - 0.30 per aspek)
+  double get initialBaseScore => isBaku ? 9.90 : 9.10;
+
   static SeniCategory fromString(String? val) {
     if (val == null) return SeniCategory.tunggal;
     final lower = val.toLowerCase();
@@ -20,6 +25,34 @@ enum SeniCategory {
       return SeniCategory.soloKreatif;
     }
     return SeniCategory.tunggal;
+  }
+}
+
+enum TimeCategoryMode {
+  standar('Standar (03:00)', 180),
+  tanganKosong('Tangan Kosong (01:20)', 80),
+  senjata('Senjata (01:40)', 100);
+
+  final String title;
+  final int durationSeconds;
+
+  const TimeCategoryMode(this.title, this.durationSeconds);
+
+  static TimeCategoryMode fromSync({
+    String? modeTitle,
+    int? durationSeconds,
+  }) {
+    for (final mode in TimeCategoryMode.values) {
+      if (modeTitle != null && mode.title == modeTitle) {
+        return mode;
+      }
+    }
+    for (final mode in TimeCategoryMode.values) {
+      if (durationSeconds != null && mode.durationSeconds == durationSeconds) {
+        return mode;
+      }
+    }
+    return TimeCategoryMode.standar;
   }
 }
 

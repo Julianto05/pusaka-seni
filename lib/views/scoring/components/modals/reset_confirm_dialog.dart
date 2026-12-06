@@ -19,7 +19,7 @@ class ResetConfirmDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final String message = isBaku
         ? 'Yakin ingin mereset penilaian $categoryTitle ke Jurus 1 dan nilai 9.90?'
-        : 'Yakin ingin mereset penilaian $categoryTitle Juri $juriNumber ke nilai awal 9.90?';
+        : 'Yakin ingin mereset penilaian $categoryTitle Juri $juriNumber ke nilai awal 9.10?';
 
     final maxH = MediaQuery.sizeOf(context).height * 0.88;
 

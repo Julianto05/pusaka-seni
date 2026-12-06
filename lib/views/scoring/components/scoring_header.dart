@@ -48,7 +48,7 @@ class ScoringHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 1340;
+        final isCompact = constraints.maxWidth < 1480;
 
         return Container(
           width: double.infinity,
@@ -57,8 +57,8 @@ class ScoringHeader extends StatelessWidget {
             borderColor: AppColors.border,
           ),
           padding: EdgeInsets.symmetric(
-            horizontal: 9,
-            vertical: isCompact ? 6 : 5,
+            horizontal: 10,
+            vertical: isCompact ? 7 : 6,
           ),
           child: isCompact
               ? _buildCompactTwoRowLayout()
@@ -72,35 +72,35 @@ class ScoringHeader extends StatelessWidget {
     return Row(
       children: [
         _buildBackButton(),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         _buildArenaBadge(),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         _buildLockedJuriBadge(),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         _buildJuriReadinessPill(),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         _buildCategoryBadge(),
-        const SizedBox(width: 6),
+        const SizedBox(width: 7),
         Expanded(child: _buildSyncedPartaiBadge()),
-        const SizedBox(width: 6),
+        const SizedBox(width: 7),
         if (timerRemainingSeconds != null) ...[
           _buildLiveTimerBadge(),
-          const SizedBox(width: 5),
+          const SizedBox(width: 6),
         ],
         if (category.isBaku && currentJurusNumber != null) ...[
           _buildJurusInfoBadge(),
-          const SizedBox(width: 5),
+          const SizedBox(width: 6),
         ],
         _buildScoreBadge(),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         const ThemeToggleButton(
-          buttonSize: 28,
-          iconSize: 14,
+          buttonSize: 32,
+          iconSize: 16,
           borderRadius: 9,
         ),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         _buildFullscreenButton(),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         _buildSyncDot(),
       ],
     );
@@ -121,13 +121,13 @@ class ScoringHeader extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildBackButton(),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 6),
                     _buildArenaBadge(),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 6),
                     _buildLockedJuriBadge(),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 6),
                     _buildJuriReadinessPill(),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 6),
                     _buildCategoryBadge(),
                   ],
                 ),
@@ -135,20 +135,20 @@ class ScoringHeader extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             const ThemeToggleButton(
-              buttonSize: 28,
-              iconSize: 14,
+              buttonSize: 32,
+              iconSize: 16,
               borderRadius: 9,
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: 6),
             _buildFullscreenButton(),
-            const SizedBox(width: 5),
+            const SizedBox(width: 6),
             _buildSyncDot(),
           ],
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 6),
         LayoutBuilder(
           builder: (context, rowConstraints) {
-            final isVeryNarrow = rowConstraints.maxWidth < 660;
+            final isVeryNarrow = rowConstraints.maxWidth < 760;
             if (isVeryNarrow) {
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -177,11 +177,11 @@ class ScoringHeader extends StatelessWidget {
                 const SizedBox(width: 6),
                 if (timerRemainingSeconds != null) ...[
                   _buildLiveTimerBadge(),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
                 ],
                 if (category.isBaku && currentJurusNumber != null) ...[
                   _buildJurusInfoBadge(),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
                 ],
                 _buildScoreBadge(),
               ],
@@ -236,7 +236,7 @@ class ScoringHeader extends StatelessWidget {
     return Tooltip(
       message: 'Waktu tersinkron langsung dari Time Keeper',
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(9),
@@ -245,12 +245,12 @@ class ScoringHeader extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 12, color: accent),
-            const SizedBox(width: 3),
+            Icon(icon, size: 14, color: accent),
+            const SizedBox(width: 4),
             Text(
               formatted,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.w900,
                 fontFamily: 'monospace',
                 color: accent,
@@ -301,23 +301,23 @@ class ScoringHeader extends StatelessWidget {
 
     return InkWell(
       onTap: onToggleReady,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(9),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(9),
           border: Border.all(color: borderColor, width: 1.1),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 10, color: textColor),
-            const SizedBox(width: 3),
+            Icon(icon, size: 12, color: textColor),
+            const SizedBox(width: 4),
             Text(
               label,
               style: TextStyle(
-                fontSize: 9,
+                fontSize: 11,
                 fontWeight: FontWeight.w900,
                 color: textColor,
                 letterSpacing: 0.4,
@@ -333,8 +333,8 @@ class ScoringHeader extends StatelessWidget {
     return IconButton(
       onPressed: onBackToMenu,
       tooltip: 'Kembali ke Menu',
-      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 13),
-      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       padding: EdgeInsets.zero,
       style: IconButton.styleFrom(
         backgroundColor: AppColors.surfaceSoft,
@@ -349,12 +349,12 @@ class ScoringHeader extends StatelessWidget {
 
   Widget _buildArenaBadge() {
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 140),
+      constraints: const BoxConstraints(maxWidth: 180),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+        padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 4.5),
         decoration: BoxDecoration(
           color: AppColors.primarySoft,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(9),
           border: Border.all(color: AppColors.primaryBorder),
         ),
         child: Row(
@@ -362,20 +362,20 @@ class ScoringHeader extends StatelessWidget {
           children: [
             Image.asset(
               'assets/images/app_logo_small.png',
-              width: 13,
-              height: 13,
+              width: 15,
+              height: 15,
               fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) =>
                   const SizedBox.shrink(),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 5),
             Flexible(
               child: Text(
                 arenaCode,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 12,
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.w800,
                   color: AppColors.primaryText,
@@ -390,12 +390,12 @@ class ScoringHeader extends StatelessWidget {
 
   Widget _buildLockedJuriBadge() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [AppColors.primary, AppColors.primaryDark],
         ),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(9),
         boxShadow: [
           BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.25),
@@ -407,12 +407,12 @@ class ScoringHeader extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.shield_rounded, color: Colors.white, size: 11),
-          const SizedBox(width: 3.5),
+          const Icon(Icons.shield_rounded, color: Colors.white, size: 13),
+          const SizedBox(width: 4),
           Text(
             'JURI $juriNumber',
             style: const TextStyle(
-              fontSize: 10.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.w900,
               letterSpacing: 0.5,
               color: Colors.white,
@@ -425,16 +425,16 @@ class ScoringHeader extends StatelessWidget {
 
   Widget _buildCategoryBadge() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
       decoration: AppDecorations.softTile(
-        radius: 8,
+        radius: 9,
         color: AppColors.surfaceSoft,
         borderColor: AppColors.border,
       ),
       child: Text(
         category.title,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
         ),
@@ -444,8 +444,8 @@ class ScoringHeader extends StatelessWidget {
 
   Widget _buildSyncedPartaiBadge({bool isCompact = false}) {
     return Container(
-      constraints: isCompact ? const BoxConstraints(maxWidth: 220) : null,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      constraints: isCompact ? const BoxConstraints(maxWidth: 260) : null,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
       decoration: AppDecorations.softTile(
         radius: 10,
         color: AppColors.surfaceSoft,
@@ -455,24 +455,24 @@ class ScoringHeader extends StatelessWidget {
         mainAxisSize: isCompact ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
               color: AppColors.primary,
-              borderRadius: BorderRadius.circular(5),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
               athlete.partai.toUpperCase(),
               style: const TextStyle(
-                fontSize: 9.5,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w900,
                 color: Colors.white,
                 letterSpacing: 0.3,
               ),
             ),
           ),
+          const SizedBox(width: 6),
+          const Icon(Icons.person_rounded, size: 15, color: AppColors.sky),
           const SizedBox(width: 5),
-          const Icon(Icons.person_rounded, size: 13, color: AppColors.sky),
-          const SizedBox(width: 4),
           Flexible(
             child: Text(
               athlete.kontingen.isNotEmpty
@@ -481,17 +481,17 @@ class ScoringHeader extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 6),
           Tooltip(
             message: 'Partai ditentukan secara terpusat oleh Dewan Pertandingan',
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: AppColors.emeraldSoft,
                 borderRadius: BorderRadius.circular(6),
@@ -500,16 +500,16 @@ class ScoringHeader extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.lock_outline_rounded,
-                    size: 9,
+                    size: 11,
                     color: AppColors.emerald,
                   ),
-                  SizedBox(width: 2),
+                  const SizedBox(width: 3),
                   Text(
                     'Dewan',
                     style: TextStyle(
-                      fontSize: 8.5,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                       color: AppColors.emeraldText,
                     ),
@@ -525,10 +525,10 @@ class ScoringHeader extends StatelessWidget {
 
   Widget _buildJurusInfoBadge() {
     final gerakanStr = currentJurusGerakan != null && currentJurusGerakan! > 0
-        ? ' (${currentJurusGerakan}grk)'
+        ? ' ($currentJurusGerakan Gerakan)'
         : '';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9.5, vertical: 4.5),
       decoration: AppDecorations.softTile(
         radius: 9,
         color: AppColors.surfaceSoft,
@@ -538,23 +538,23 @@ class ScoringHeader extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'J$currentJurusNumber/$totalJurusInGroup$gerakanStr',
+            'Jurus $currentJurusNumber/$totalJurusInGroup$gerakanStr',
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 12.5,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 6),
           Text(
             '|',
-            style: TextStyle(color: AppColors.borderStrong, fontSize: 9),
+            style: TextStyle(color: AppColors.borderStrong, fontSize: 11.5),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 6),
           Text(
-            'X: ${currentJurusMistakes ?? 0}',
+            'Salah: ${currentJurusMistakes ?? 0}',
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 12.5,
               fontWeight: FontWeight.w800,
               color: (currentJurusMistakes ?? 0) > 0
                   ? AppColors.primary
@@ -568,7 +568,7 @@ class ScoringHeader extends StatelessWidget {
 
   Widget _buildScoreBadge() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
       decoration: BoxDecoration(
         color: AppColors.primarySoft,
         borderRadius: BorderRadius.circular(9),
@@ -580,7 +580,7 @@ class ScoringHeader extends StatelessWidget {
           Text(
             'Skor: ',
             style: TextStyle(
-              fontSize: 9.5,
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
               color: AppColors.primaryText,
             ),
@@ -588,7 +588,7 @@ class ScoringHeader extends StatelessWidget {
           Text(
             currentScore.toStringAsFixed(2),
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.w900,
               fontFamily: 'monospace',
               color: AppColors.primary,
@@ -605,9 +605,9 @@ class ScoringHeader extends StatelessWidget {
       tooltip: isFullScreen ? 'Keluar Layar Penuh' : 'Layar Penuh',
       icon: Icon(
         isFullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-        size: 15,
+        size: 17,
       ),
-      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       padding: EdgeInsets.zero,
       style: IconButton.styleFrom(
         backgroundColor: AppColors.surfaceSoft,

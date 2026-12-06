@@ -95,7 +95,7 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
       if (data != null) {
         _juriStatus.add({
           'juri': i,
-          'score': (data['score'] as num?)?.toDouble() ?? 9.90,
+          'score': (data['score'] as num?)?.toDouble() ?? state.defaultBaseScore,
           'submitted': data['submitted'] as bool? ?? false,
         });
       }
@@ -261,7 +261,7 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
       children: [
         _buildAthleteSplitBar(compact: isCompactHeight),
         SizedBox(height: gap),
-        _buildJuriCardsRow(isScrollable: false),
+        _buildJuriCardsRow(isScrollable: false, compact: isCompactHeight),
         SizedBox(height: gap),
         Expanded(
           child: Row(
@@ -334,7 +334,7 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
         children: [
           _buildAthleteSplitBar(compact: true),
           const SizedBox(height: 8),
-          _buildJuriCardsRow(isScrollable: true),
+          _buildJuriCardsRow(isScrollable: true, compact: true),
           const SizedBox(height: 8),
           SizedBox(height: 122, child: _buildTotalScoreCard(compact: true)),
           const SizedBox(height: 8),
@@ -604,7 +604,7 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
     );
   }
 
-  Widget _buildJuriCardsRow({bool isScrollable = false}) {
+  Widget _buildJuriCardsRow({bool isScrollable = false, bool compact = false}) {
     final sync = GelanggangSyncService.instance;
 
     final cards = _juriStatus.map((j) {
@@ -620,11 +620,11 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
       final Color scoreColor = isPositive ? AppColors.emeraldText : AppColors.primaryText;
 
       final cardWidget = Container(
-        margin: const EdgeInsets.symmetric(horizontal: 3),
+        margin: EdgeInsets.symmetric(horizontal: compact ? 3.5 : 4.5),
         decoration: BoxDecoration(
           color: bodyColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor, width: 1.3),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor, width: 1.6),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -632,7 +632,10 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
           children: [
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 4),
+              padding: EdgeInsets.symmetric(
+                vertical: compact ? 5.5 : 8.5,
+                horizontal: 6,
+              ),
               color: headerColor,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -641,22 +644,22 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 6,
-                      height: 6,
+                      width: compact ? 7 : 8.5,
+                      height: compact ? 7 : 8.5,
                       decoration: const BoxDecoration(
                         shape: BoxShape.circle,
                         color: Colors.white,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 5),
                     Text(
                       'JURI $num',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 10,
+                      style: TextStyle(
+                        fontSize: compact ? 12 : 15.5,
                         fontWeight: FontWeight.w900,
                         color: Colors.white,
-                        letterSpacing: 0.5,
+                        letterSpacing: 0.6,
                       ),
                     ),
                   ],
@@ -664,14 +667,17 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
+              padding: EdgeInsets.symmetric(
+                vertical: compact ? 10 : 18,
+                horizontal: 8,
+              ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
                   score.toStringAsFixed(2),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: compact ? 24 : 36,
                     fontWeight: FontWeight.w900,
                     fontFamily: 'monospace',
                     color: scoreColor,
@@ -684,7 +690,7 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
       );
 
       if (isScrollable) {
-        return SizedBox(width: 88, child: cardWidget);
+        return SizedBox(width: 124, child: cardWidget);
       }
       return Expanded(child: cardWidget);
     }).toList();

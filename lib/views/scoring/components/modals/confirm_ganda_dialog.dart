@@ -23,8 +23,9 @@ class ConfirmGandaDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double totalPenalty = attackDefense + firmnessHarmony + soulfulness;
-    final double totalScore = (9.90 - totalPenalty).clamp(0.0, 9.90);
+    const double baseScore = 9.10;
+    final double totalAddition = attackDefense + firmnessHarmony + soulfulness;
+    final double totalScore = (baseScore + totalAddition).clamp(baseScore, 10.00);
     final maxH = MediaQuery.sizeOf(context).height * 0.88;
 
     return Dialog(
@@ -107,40 +108,32 @@ class ConfirmGandaDialog extends StatelessWidget {
                     children: [
                       _buildAspectRow(
                         'Nilai Awal Penampilan',
-                        '9.90',
+                        '9.10',
                         color: AppColors.skyText,
                       ),
                       Divider(color: AppColors.border, height: 16),
                       _buildAspectRow(
-                        '1. Penalti Serang Bela',
-                        '-${attackDefense.toStringAsFixed(2)}',
-                        color: attackDefense > 0
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+                        '1. Teknik Serang Bela',
+                        '+${attackDefense.toStringAsFixed(2)}',
+                        color: AppColors.emeraldText,
                       ),
                       const SizedBox(height: 8),
                       _buildAspectRow(
-                        '2. Penalti Kemantapan & Keselarasan',
-                        '-${firmnessHarmony.toStringAsFixed(2)}',
-                        color: firmnessHarmony > 0
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+                        '2. Kemantapan & Keselarasan',
+                        '+${firmnessHarmony.toStringAsFixed(2)}',
+                        color: AppColors.emeraldText,
                       ),
                       const SizedBox(height: 8),
                       _buildAspectRow(
-                        '3. Penalti Penjiwaan & Karakter',
-                        '-${soulfulness.toStringAsFixed(2)}',
-                        color: soulfulness > 0
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+                        '3. Penjiwaan & Karakter',
+                        '+${soulfulness.toStringAsFixed(2)}',
+                        color: AppColors.emeraldText,
                       ),
                       Divider(color: AppColors.border, height: 16),
                       _buildAspectRow(
-                        'Total Pengurangan (Penalti)',
-                        '-${totalPenalty.toStringAsFixed(2)}',
-                        color: totalPenalty > 0
-                            ? AppColors.primaryText
-                            : AppColors.textSecondary,
+                        'Total Penambahan Nilai',
+                        '+${totalAddition.toStringAsFixed(2)}',
+                        color: AppColors.emerald,
                       ),
                       Divider(color: AppColors.border, height: 16),
                       Row(

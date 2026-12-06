@@ -676,16 +676,16 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
           : 'Jurus ${jurusInGroup.first.jurusNumber}';
 
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(color: border),
         ),
         child: Text(
-          '${entry.key}: $rangeStr (${entry.value} grk)',
+          '${entry.key}: $rangeStr (${entry.value} Gerakan)',
           style: TextStyle(
-            fontSize: 9.5,
+            fontSize: 11,
             color: fg,
             fontWeight: FontWeight.w700,
           ),
@@ -1004,18 +1004,20 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
       return;
     }
 
-    final double totalPenalty =
+    final double totalAddition =
         (_attackDefense ?? 0.0) +
         (_firmnessHarmony ?? 0.0) +
         (_soulfulness ?? 0.0);
-    final double total = (ScoringGandaWidget.baseScore - totalPenalty)
-        .clamp(0.0, ScoringGandaWidget.baseScore);
+    final double total = (ScoringGandaWidget.baseScore + totalAddition).clamp(
+      ScoringGandaWidget.baseScore,
+      ScoringGandaWidget.maxTotalScore,
+    );
 
     setState(() {
       _isScoreSubmitted = true;
       _lastSubmittedData = {
         'total': total,
-        'totalPenalty': totalPenalty,
+        'totalAddition': totalAddition,
         'attackDefense': _attackDefense,
         'firmnessHarmony': _firmnessHarmony,
         'soulfulness': _soulfulness,
@@ -1280,18 +1282,18 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                             ],
                           ),
                           Divider(color: AppColors.border, height: 12),
-                          _buildGandaPenaltyRow(
-                            'Penalti Serang Bela:',
+                          _buildGandaAspectRow(
+                            'Teknik Serang Bela:',
                             attackDefense,
                           ),
                           const SizedBox(height: 4),
-                          _buildGandaPenaltyRow(
-                            'Penalti Kemantapan:',
+                          _buildGandaAspectRow(
+                            'Kemantapan & Keselarasan:',
                             firmnessHarmony ?? 0.0,
                           ),
                           const SizedBox(height: 4),
-                          _buildGandaPenaltyRow(
-                            'Penalti Penjiwaan:',
+                          _buildGandaAspectRow(
+                            'Penjiwaan & Karakter:',
                             soulfulness ?? 0.0,
                           ),
                           Divider(color: AppColors.border, height: 12),
@@ -1299,19 +1301,19 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'Total Pengurangan Penalti:',
+                                'Total Penambahan Nilai:',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryText,
+                                  color: AppColors.emeraldText,
                                 ),
                               ),
                               Text(
-                                '-${(attackDefense + (firmnessHarmony ?? 0.0) + (soulfulness ?? 0.0)).toStringAsFixed(2)}',
+                                '+${(attackDefense + (firmnessHarmony ?? 0.0) + (soulfulness ?? 0.0)).toStringAsFixed(2)}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
+                                  color: AppColors.emerald,
                                 ),
                               ),
                             ],
@@ -1620,7 +1622,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
     );
   }
 
-  Widget _buildGandaPenaltyRow(String label, double value) {
+  Widget _buildGandaAspectRow(String label, double value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -1629,11 +1631,11 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
           style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
         Text(
-          value > 0 ? '-${value.toStringAsFixed(2)}' : '0.00',
+          '+${value.toStringAsFixed(2)}',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: value > 0 ? AppColors.primary : AppColors.textPrimary,
+            color: AppColors.emeraldText,
           ),
         ),
       ],
@@ -1653,12 +1655,14 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
       final double kebenaran = (9.90 - (totalMistakes * 0.01)).clamp(0.0, 9.90);
       return kebenaran + (_scoreKemantapan ?? 0.0);
     } else {
-      final double totalPenalty =
+      final double totalAddition =
           (_attackDefense ?? 0.0) +
           (_firmnessHarmony ?? 0.0) +
           (_soulfulness ?? 0.0);
-      return (ScoringGandaWidget.baseScore - totalPenalty)
-          .clamp(0.0, ScoringGandaWidget.baseScore);
+      return (ScoringGandaWidget.baseScore + totalAddition).clamp(
+        ScoringGandaWidget.baseScore,
+        ScoringGandaWidget.maxTotalScore,
+      );
     }
   }
 
