@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import '../models/scoring_models.dart';
 
@@ -32,15 +32,6 @@ class PusakaSeniApiService {
   static const String staticToken =
       'd184ac1ac83b201cafd536675c01356ea36bcbd608ca30a66f62a617887d2561fc8017dd07e98c30cc591690e626a271c3402dbf3d73529e72368522fa1159fbe249d8810975cee031bec033355e6fa258a713b5c1df4d89d02e08454f60ddd33de09f765579aee70784ed6b9aa54e866a1b642304306510dd7e470d93201447';
   static const Duration _timeout = Duration(seconds: 8);
-
-  /// Optional override strictly for automated unit/widget tests to simulate
-  /// backend responses without relying on live network calls.
-  @visibleForTesting
-  static Future<GelanggangVerificationResult> Function(String code)?
-  testVerifierOverride;
-
-  /// Whether a custom verifier override is currently active.
-  static bool get hasVerifierOverride => testVerifierOverride != null;
 
   final http.Client _client = http.Client();
 
@@ -229,11 +220,6 @@ class PusakaSeniApiService {
         status: GelanggangVerificationStatus.emptyCode,
         message: 'Masukkan kode gelanggang terlebih dahulu.',
       );
-    }
-
-    final override = testVerifierOverride;
-    if (override != null) {
-      return override(clean);
     }
 
     try {
@@ -547,8 +533,9 @@ class PusakaSeniApiService {
     final safeKeterangan = keterangan.length > 255
         ? keterangan.substring(0, 255)
         : keterangan;
-    final safePayload =
-        syncPayload.length > 255 ? syncPayload.substring(0, 255) : syncPayload;
+    final safePayload = syncPayload.length > 255
+        ? syncPayload.substring(0, 255)
+        : syncPayload;
     final payload = jsonEncode({
       'data': {
         'penilai': syncKey,
@@ -577,7 +564,9 @@ class PusakaSeniApiService {
       }
 
       if (targetDocId != null && targetDocId.isNotEmpty) {
-        final putUri = Uri.parse('$baseApiUrl/scores/$targetDocId?status=draft');
+        final putUri = Uri.parse(
+          '$baseApiUrl/scores/$targetDocId?status=draft',
+        );
         final putRes = await _client
             .put(putUri, headers: _headers(isJson: true), body: payload)
             .timeout(_timeout);

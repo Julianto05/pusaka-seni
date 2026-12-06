@@ -54,14 +54,7 @@ class PusakaSeniApp extends StatelessWidget {
   }
 }
 
-enum ActiveScreen {
-  portal,
-  verification,
-  dewan,
-  juri,
-  timekeeper,
-  monitoring,
-}
+enum ActiveScreen { portal, verification, dewan, juri, timekeeper, monitoring }
 
 class ScoringHomeScreen extends StatefulWidget {
   final bool enableAnimation;
@@ -128,11 +121,13 @@ class _ScoringHomeScreenState extends State<ScoringHomeScreen> {
     String fallbackCanonical,
   ) async {
     final sync = GelanggangSyncService.instance;
-    if (!sync.cloudSyncEnabled && !PusakaSeniApiService.hasVerifierOverride) {
+    if (!sync.cloudSyncEnabled) {
       return;
     }
     try {
-      final result = await PusakaSeniApiService().verifyGelanggangStrict(rawCode);
+      final result = await PusakaSeniApiService().verifyGelanggangStrict(
+        rawCode,
+      );
       if (!mounted) return;
 
       if (!result.isValid) {
@@ -161,7 +156,9 @@ class _ScoringHomeScreenState extends State<ScoringHomeScreen> {
       final arenaName = info.arenaLabel;
       sync.verifyGelanggang(
         arenaCode: arenaName,
-        rawArenaCode: info.rawArenaCode.isNotEmpty ? info.rawArenaCode : rawCode,
+        rawArenaCode: info.rawArenaCode.isNotEmpty
+            ? info.rawArenaCode
+            : rawCode,
         gelanggangId: info.gelanggangId,
         gelanggangDocId: info.gelanggangDocId,
         eventId: info.eventId,

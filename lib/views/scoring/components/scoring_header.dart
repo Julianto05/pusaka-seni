@@ -93,11 +93,7 @@ class ScoringHeader extends StatelessWidget {
         ],
         _buildScoreBadge(),
         const SizedBox(width: 6),
-        const ThemeToggleButton(
-          buttonSize: 32,
-          iconSize: 16,
-          borderRadius: 9,
-        ),
+        const ThemeToggleButton(buttonSize: 32, iconSize: 16, borderRadius: 9),
         const SizedBox(width: 6),
         _buildFullscreenButton(),
         const SizedBox(width: 6),
@@ -489,7 +485,8 @@ class ScoringHeader extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Tooltip(
-            message: 'Partai ditentukan secara terpusat oleh Dewan Pertandingan',
+            message:
+                'Partai ditentukan secara terpusat oleh Dewan Pertandingan',
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(

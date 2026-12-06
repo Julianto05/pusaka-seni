@@ -18,7 +18,8 @@ class MonitoringScoreboardView extends StatefulWidget {
   });
 
   @override
-  State<MonitoringScoreboardView> createState() => _MonitoringScoreboardViewState();
+  State<MonitoringScoreboardView> createState() =>
+      _MonitoringScoreboardViewState();
 }
 
 class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
@@ -60,7 +61,8 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
   void _handleGelanggangSync() {
     final sync = GelanggangSyncService.instance;
     if (sync.lastSyncArenaCode != null &&
-        sync.lastSyncArenaCode != GelanggangSyncService.normalizeArenaCode(_arenaCode)) {
+        sync.lastSyncArenaCode !=
+            GelanggangSyncService.normalizeArenaCode(_arenaCode)) {
       return;
     }
     if (mounted) {
@@ -95,7 +97,8 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
       if (data != null) {
         _juriStatus.add({
           'juri': i,
-          'score': (data['score'] as num?)?.toDouble() ?? state.defaultBaseScore,
+          'score':
+              (data['score'] as num?)?.toDouble() ?? state.defaultBaseScore,
           'submitted': data['submitted'] as bool? ?? false,
         });
       }
@@ -152,7 +155,8 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
     final int absSec = _timeRemaining.abs();
     final int m = absSec ~/ 60;
     final int s = absSec % 60;
-    final formatted = '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    final formatted =
+        '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
     return isNegative ? '-$formatted' : formatted;
   }
 
@@ -217,39 +221,40 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
     return ListenableBuilder(
       listenable: AppThemeController.instance,
       builder: (context, _) => Scaffold(
-      backgroundColor: AppColors.background,
-      body: Container(
-        decoration: AppDecorations.pageBackground,
-        child: SafeArea(
-          top: !_isFullScreen,
-          bottom: false,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: _isFullScreen ? 8 : 12,
-              vertical: _isFullScreen ? 6 : 8,
-            ),
-            child: Column(
-              children: [
-                _buildTopBar(),
-                SizedBox(height: _isFullScreen ? 5 : 8),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isLandscape =
-                          constraints.maxWidth >= 600 && constraints.maxHeight >= 280;
-                      if (isLandscape) {
-                        return _buildWideScoreboard(constraints);
-                      }
-                      return _buildCompactScoreboard();
-                    },
+        backgroundColor: AppColors.background,
+        body: Container(
+          decoration: AppDecorations.pageBackground,
+          child: SafeArea(
+            top: !_isFullScreen,
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: _isFullScreen ? 8 : 12,
+                vertical: _isFullScreen ? 6 : 8,
+              ),
+              child: Column(
+                children: [
+                  _buildTopBar(),
+                  SizedBox(height: _isFullScreen ? 5 : 8),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isLandscape =
+                            constraints.maxWidth >= 600 &&
+                            constraints.maxHeight >= 280;
+                        if (isLandscape) {
+                          return _buildWideScoreboard(constraints);
+                        }
+                        return _buildCompactScoreboard();
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
     );
   }
 
@@ -389,11 +394,21 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
     String? subtitle,
     bool isOvertime = false,
   }) {
-    final Color headerBgColor = isOvertime ? AppColors.primary : AppColors.emeraldSoft;
-    final Color headerTextColor = isOvertime ? Colors.white : AppColors.emeraldText;
-    final Color boxBgColor = isOvertime ? AppColors.primarySoft : AppColors.surface;
-    final Color borderColor = isOvertime ? AppColors.primary : AppColors.emeraldBorder;
-    final Color valueColor = isOvertime ? AppColors.primaryText : AppColors.textPrimary;
+    final Color headerBgColor = isOvertime
+        ? AppColors.primary
+        : AppColors.emeraldSoft;
+    final Color headerTextColor = isOvertime
+        ? Colors.white
+        : AppColors.emeraldText;
+    final Color boxBgColor = isOvertime
+        ? AppColors.primarySoft
+        : AppColors.surface;
+    final Color borderColor = isOvertime
+        ? AppColors.primary
+        : AppColors.emeraldBorder;
+    final Color valueColor = isOvertime
+        ? AppColors.primaryText
+        : AppColors.textPrimary;
 
     final valueContent = FittedBox(
       fit: BoxFit.scaleDown,
@@ -401,10 +416,7 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (statusBadge != null) ...[
-            statusBadge,
-            const SizedBox(height: 3),
-          ],
+          if (statusBadge != null) ...[statusBadge, const SizedBox(height: 3)],
           Text(
             value,
             textAlign: TextAlign.center,
@@ -470,7 +482,10 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
             Expanded(
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
                   child: valueContent,
                 ),
               ),
@@ -549,7 +564,10 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
 
   Widget _buildAthleteSplitBar({bool compact = false}) {
     return Container(
-      decoration: AppDecorations.card(radius: 16, borderColor: AppColors.blueBorder),
+      decoration: AppDecorations.card(
+        radius: 16,
+        borderColor: AppColors.blueBorder,
+      ),
       clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
@@ -614,10 +632,18 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
       final bool isReady = sync.isJuriReady(num, arenaCode: _arenaCode);
 
       final bool isPositive = isSubmitted || isReady;
-      final Color headerColor = isPositive ? AppColors.emerald : AppColors.primary;
-      final Color bodyColor = isPositive ? AppColors.emeraldSoft : AppColors.primarySoft;
-      final Color borderColor = isPositive ? AppColors.emeraldBorder : AppColors.primaryBorder;
-      final Color scoreColor = isPositive ? AppColors.emeraldText : AppColors.primaryText;
+      final Color headerColor = isPositive
+          ? AppColors.emerald
+          : AppColors.primary;
+      final Color bodyColor = isPositive
+          ? AppColors.emeraldSoft
+          : AppColors.primarySoft;
+      final Color borderColor = isPositive
+          ? AppColors.emeraldBorder
+          : AppColors.primaryBorder;
+      final Color scoreColor = isPositive
+          ? AppColors.emeraldText
+          : AppColors.primaryText;
 
       final cardWidget = Container(
         margin: EdgeInsets.symmetric(horizontal: compact ? 3.5 : 4.5),
@@ -729,7 +755,9 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
                   foregroundColor: AppColors.textPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -802,7 +830,10 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: timerColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
@@ -814,7 +845,11 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(_getTimerStatusIcon(), size: 11, color: timerColor),
+                        Icon(
+                          _getTimerStatusIcon(),
+                          size: 11,
+                          color: timerColor,
+                        ),
                         const SizedBox(width: 3),
                         Text(
                           '${_formatCountdown()} • ${_getTimerStatusLabel()}',
@@ -834,7 +869,10 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
 
               if (!isCompact) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3.5,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.emeraldSoft,
                     borderRadius: BorderRadius.circular(20),
@@ -862,7 +900,10 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
 
               if (!isVeryNarrow) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3.5,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.blueSoft,
                     borderRadius: BorderRadius.circular(8),
@@ -937,9 +978,13 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
 
               IconButton(
                 onPressed: _toggleFullScreen,
-                tooltip: _isFullScreen ? 'Keluar Layar Penuh' : 'Layar Penuh Display',
+                tooltip: _isFullScreen
+                    ? 'Keluar Layar Penuh'
+                    : 'Layar Penuh Display',
                 icon: Icon(
-                  _isFullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                  _isFullScreen
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
                   size: 16,
                 ),
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -947,7 +992,9 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
                   foregroundColor: AppColors.textPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
               ),
             ],

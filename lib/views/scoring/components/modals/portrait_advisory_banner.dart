@@ -4,10 +4,7 @@ import '../../../../theme/app_theme.dart';
 class PortraitAdvisoryBanner extends StatelessWidget {
   final VoidCallback onDismiss;
 
-  const PortraitAdvisoryBanner({
-    super.key,
-    required this.onDismiss,
-  });
+  const PortraitAdvisoryBanner({super.key, required this.onDismiss});
 
   @override
   Widget build(BuildContext context) {

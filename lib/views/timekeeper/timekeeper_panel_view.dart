@@ -74,7 +74,8 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
   void _handleGelanggangSync() {
     final sync = GelanggangSyncService.instance;
     if (sync.lastSyncArenaCode != null &&
-        sync.lastSyncArenaCode != GelanggangSyncService.normalizeArenaCode(_arenaCode)) {
+        sync.lastSyncArenaCode !=
+            GelanggangSyncService.normalizeArenaCode(_arenaCode)) {
       return;
     }
     final state = sync.getArenaState(_arenaCode);
@@ -101,87 +102,101 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
     }
   }
 
-  void _startTimer() =>
-      GelanggangSyncService.instance.timekeeperStartTimer(arenaCode: _arenaCode);
-  void _pauseTimer() =>
-      GelanggangSyncService.instance.timekeeperPauseTimer(arenaCode: _arenaCode);
+  void _startTimer() => GelanggangSyncService.instance.timekeeperStartTimer(
+    arenaCode: _arenaCode,
+  );
+  void _pauseTimer() => GelanggangSyncService.instance.timekeeperPauseTimer(
+    arenaCode: _arenaCode,
+  );
   void _stopTimer() =>
       GelanggangSyncService.instance.timekeeperStopTimer(arenaCode: _arenaCode);
-  void _resetTimer() =>
-      GelanggangSyncService.instance.timekeeperResetTimer(arenaCode: _arenaCode);
+  void _resetTimer() => GelanggangSyncService.instance.timekeeperResetTimer(
+    arenaCode: _arenaCode,
+  );
 
   String _formatTime(int seconds) {
     final bool isNegative = seconds < 0;
     final int absSec = seconds.abs();
     final int m = absSec ~/ 60;
     final int s = absSec % 60;
-    final formatted = '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    final formatted =
+        '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
     return isNegative ? '-$formatted' : formatted;
   }
 
   @override
   Widget build(BuildContext context) {
-    final int safeTarget = _targetDurationSeconds > 0 ? _targetDurationSeconds : 180;
+    final int safeTarget = _targetDurationSeconds > 0
+        ? _targetDurationSeconds
+        : 180;
     final int elapsed = math.max(0, safeTarget - _remainingSeconds);
     final double progress = (_remainingSeconds / safeTarget).clamp(0.0, 1.0);
 
     return ListenableBuilder(
       listenable: AppThemeController.instance,
       builder: (context, _) => Scaffold(
-      backgroundColor: AppColors.background,
-      body: Container(
-        decoration: AppDecorations.pageBackground,
-        child: SafeArea(
-          top: !_isFullScreen,
-          bottom: false,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: _isFullScreen ? 8 : 12,
-              vertical: _isFullScreen ? 6 : 10,
-            ),
-            child: Column(
-              children: [
-                _buildHeader(),
-                SizedBox(height: _isFullScreen ? 6 : 10),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isWide = constraints.maxWidth >= 900 ||
-                          (constraints.maxWidth >= 700 &&
-                              constraints.maxWidth > constraints.maxHeight);
+        backgroundColor: AppColors.background,
+        body: Container(
+          decoration: AppDecorations.pageBackground,
+          child: SafeArea(
+            top: !_isFullScreen,
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: _isFullScreen ? 8 : 12,
+                vertical: _isFullScreen ? 6 : 10,
+              ),
+              child: Column(
+                children: [
+                  _buildHeader(),
+                  SizedBox(height: _isFullScreen ? 6 : 10),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide =
+                            constraints.maxWidth >= 900 ||
+                            (constraints.maxWidth >= 700 &&
+                                constraints.maxWidth > constraints.maxHeight);
 
-                      if (isWide) {
-                        return Column(
-                          children: [
-                            _buildAthleteInfoCard(),
-                            const SizedBox(height: 12),
-                            Expanded(
-                              child: _buildCountdownAndActionsCard(elapsed, progress),
-                            ),
-                          ],
+                        if (isWide) {
+                          return Column(
+                            children: [
+                              _buildAthleteInfoCard(),
+                              const SizedBox(height: 12),
+                              Expanded(
+                                child: _buildCountdownAndActionsCard(
+                                  elapsed,
+                                  progress,
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+
+                        return SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Column(
+                            children: [
+                              _buildCountdownAndActionsCard(
+                                elapsed,
+                                progress,
+                                isCompact: true,
+                              ),
+                              const SizedBox(height: 12),
+                              _buildAthleteInfoCard(),
+                            ],
+                          ),
                         );
-                      }
-
-                      return SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Column(
-                          children: [
-                            _buildCountdownAndActionsCard(elapsed, progress, isCompact: true),
-                            const SizedBox(height: 12),
-                            _buildAthleteInfoCard(),
-                          ],
-                        ),
-                      );
-                    },
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
     );
   }
 
@@ -525,7 +540,9 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
                   foregroundColor: AppColors.textPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -577,7 +594,10 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                         ),
                         const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.primary,
                             borderRadius: BorderRadius.circular(5),
@@ -594,11 +614,16 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                         if (!isVeryNarrow) ...[
                           const SizedBox(width: 5),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.emeraldSoft,
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: AppColors.emeraldBorder),
+                              border: Border.all(
+                                color: AppColors.emeraldBorder,
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -649,7 +674,10 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
               if (!isVeryNarrow) ...[
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.skySoft,
                     borderRadius: BorderRadius.circular(8),
@@ -666,7 +694,10 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.tealSoft,
                     borderRadius: BorderRadius.circular(8),
@@ -693,9 +724,13 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
 
               IconButton(
                 onPressed: _toggleFullScreen,
-                tooltip: _isFullScreen ? 'Keluar Layar Penuh' : 'Layar Penuh Time Keeper',
+                tooltip: _isFullScreen
+                    ? 'Keluar Layar Penuh'
+                    : 'Layar Penuh Time Keeper',
                 icon: Icon(
-                  _isFullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                  _isFullScreen
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
                   size: 16,
                   color: AppColors.textPrimary,
                 ),
@@ -703,7 +738,9 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
                   side: BorderSide(
                     color: _isFullScreen ? AppColors.teal : AppColors.border,
                   ),

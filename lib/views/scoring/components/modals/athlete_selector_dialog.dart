@@ -169,8 +169,8 @@ class _AthleteSelectorDialogState extends State<AthleteSelectorDialog> {
               ),
               const SizedBox(height: 8),
               if (sync
-                      .getArenaState(widget.arenaCode ?? sync.activeArenaCode)
-                      .isVerified) ...[
+                  .getArenaState(widget.arenaCode ?? sync.activeArenaCode)
+                  .isVerified) ...[
                 Builder(
                   builder: (context) {
                     final arenaState = sync.getArenaState(
@@ -277,7 +277,8 @@ class _AthleteSelectorDialogState extends State<AthleteSelectorDialog> {
                     fontSize: 12.5,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Cari nama atlet, kontingen, atau nomor partai...',
+                    hintText:
+                        'Cari nama atlet, kontingen, atau nomor partai...',
                     hintStyle: TextStyle(
                       color: AppColors.textMuted,
                       fontSize: 11.5,
@@ -381,10 +382,11 @@ class _AthleteSelectorDialogState extends State<AthleteSelectorDialog> {
                             const SizedBox(height: 6),
                         itemBuilder: (context, index) {
                           final ath = filtered[index];
-                          final isSelected = GelanggangSyncService.isSameAthlete(
-                            widget.currentAthlete,
-                            ath,
-                          );
+                          final isSelected =
+                              GelanggangSyncService.isSameAthlete(
+                                widget.currentAthlete,
+                                ath,
+                              );
 
                           final bool isLiveNow = sync.isAthleteActive(
                             ath,

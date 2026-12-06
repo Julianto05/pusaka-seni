@@ -48,7 +48,8 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
     if (!mounted) return;
     setState(() {});
     if (GelanggangSyncService.instance.isGelanggangVerified &&
-        GelanggangSyncService.instance.lastSyncAction == 'GELANGGANG_VERIFIED') {
+        GelanggangSyncService.instance.lastSyncAction ==
+            'GELANGGANG_VERIFIED') {
       _loadVerifiedArenaData();
     }
   }
@@ -90,65 +91,69 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
     return ListenableBuilder(
       listenable: AppThemeController.instance,
       builder: (context, _) => Scaffold(
-      backgroundColor: AppColors.background,
-      body: Container(
-        decoration: AppDecorations.pageBackground,
-        child: SafeArea(
-          top: !_isFullScreen,
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Column(
-                  children: [
-                    // 1. Clean Top Header Bar
-                    _buildTopBar(),
-                    const SizedBox(height: 10),
+        backgroundColor: AppColors.background,
+        body: Container(
+          decoration: AppDecorations.pageBackground,
+          child: SafeArea(
+            top: !_isFullScreen,
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1180),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Column(
+                    children: [
+                      // 1. Clean Top Header Bar
+                      _buildTopBar(),
+                      const SizedBox(height: 10),
 
-                    // 2. Live Tournament Status Bar (Synced from Backend)
-                    _buildLiveStatusBar(),
-                    const SizedBox(height: 12),
+                      // 2. Live Tournament Status Bar (Synced from Backend)
+                      _buildLiveStatusBar(),
+                      const SizedBox(height: 12),
 
-                    // 3. 4 Module Cards Grid / List (Soft & Responsive)
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final isWide = constraints.maxWidth > 860;
-                          final isMedium = constraints.maxWidth > 560;
-                          final roleCards = _buildRoleCards();
+                      // 3. 4 Module Cards Grid / List (Soft & Responsive)
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isWide = constraints.maxWidth > 860;
+                            final isMedium = constraints.maxWidth > 560;
+                            final roleCards = _buildRoleCards();
 
-                          if (!isMedium) {
-                            return ListView.separated(
+                            if (!isMedium) {
+                              return ListView.separated(
+                                physics: const BouncingScrollPhysics(),
+                                padding: const EdgeInsets.only(bottom: 12),
+                                itemCount: roleCards.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (_, index) => roleCards[index],
+                              );
+                            }
+
+                            return GridView.count(
+                              crossAxisCount: isWide ? 4 : 2,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                              childAspectRatio: isWide ? 0.72 : 0.96,
                               physics: const BouncingScrollPhysics(),
                               padding: const EdgeInsets.only(bottom: 12),
-                              itemCount: roleCards.length,
-                              separatorBuilder: (_, _) => const SizedBox(height: 12),
-                              itemBuilder: (_, index) => roleCards[index],
+                              children: roleCards,
                             );
-                          }
-
-                          return GridView.count(
-                            crossAxisCount: isWide ? 4 : 2,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: isWide ? 0.72 : 0.96,
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.only(bottom: 12),
-                            children: roleCards,
-                          );
-                        },
+                          },
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    ),
     );
   }
 
@@ -307,8 +312,8 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
 
     final String eventDisplay = eventTitle != null && eventTitle.isNotEmpty
         ? (eventCode != null && eventCode.isNotEmpty
-            ? '$eventTitle ($eventCode)'
-            : eventTitle)
+              ? '$eventTitle ($eventCode)'
+              : eventTitle)
         : 'Gelanggang Terverifikasi';
 
     return Container(
@@ -350,7 +355,10 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.emeraldSoft,
                       borderRadius: BorderRadius.circular(20),
@@ -368,7 +376,10 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
                   if (_arenaPesertaCount > 0) ...[
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.skySoft,
                         borderRadius: BorderRadius.circular(20),
@@ -401,12 +412,18 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
                       color: AppColors.sky,
                     ),
                   )
-                : const Icon(Icons.refresh_rounded, size: 16, color: AppColors.sky),
+                : const Icon(
+                    Icons.refresh_rounded,
+                    size: 16,
+                    color: AppColors.sky,
+                  ),
             constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
             padding: EdgeInsets.zero,
             style: IconButton.styleFrom(
               backgroundColor: AppColors.skySoft,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(9),
+              ),
             ),
           ),
         ],
@@ -463,10 +480,7 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
                   'Sistem Digital Penilaian Seni Pencak Silat Indonesia',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 10, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -492,7 +506,9 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
             padding: EdgeInsets.zero,
             style: IconButton.styleFrom(
               backgroundColor: AppColors.surfaceMuted,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
           ),
         ],

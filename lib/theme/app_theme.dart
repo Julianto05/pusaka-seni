@@ -27,8 +27,9 @@ class AppThemeController extends ValueNotifier<ThemeMode> {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
         systemNavigationBarColor: AppColors.background,
-        systemNavigationBarIconBrightness:
-            dark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: dark
+            ? Brightness.light
+            : Brightness.dark,
       ),
     );
   }
@@ -128,12 +129,12 @@ class AppDecorations {
   AppDecorations._();
 
   static BoxDecoration get pageBackground => BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.backgroundTop, AppColors.backgroundBottom],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      );
+    gradient: LinearGradient(
+      colors: [AppColors.backgroundTop, AppColors.backgroundBottom],
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+    ),
+  );
 
   static BoxDecoration card({
     double radius = 20,
@@ -152,25 +153,25 @@ class AppDecorations {
       ),
       boxShadow: elevated
           ? (isDark
-              ? const [
-                  BoxShadow(
-                    color: Color(0x40000000),
-                    blurRadius: 16,
-                    offset: Offset(0, 6),
-                  ),
-                ]
-              : const [
-                  BoxShadow(
-                    color: Color(0x0F0F172A),
-                    blurRadius: 16,
-                    offset: Offset(0, 6),
-                  ),
-                  BoxShadow(
-                    color: Color(0x060F172A),
-                    blurRadius: 4,
-                    offset: Offset(0, 1),
-                  ),
-                ])
+                ? const [
+                    BoxShadow(
+                      color: Color(0x40000000),
+                      blurRadius: 16,
+                      offset: Offset(0, 6),
+                    ),
+                  ]
+                : const [
+                    BoxShadow(
+                      color: Color(0x0F0F172A),
+                      blurRadius: 16,
+                      offset: Offset(0, 6),
+                    ),
+                    BoxShadow(
+                      color: Color(0x060F172A),
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ])
           : null,
     );
   }
@@ -216,9 +217,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: const Color(0xFFFFFFFF),
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       dividerTheme: const DividerThemeData(
         color: Color(0xFFE2E8F0),
@@ -252,9 +251,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: const Color(0xFF1E293B),
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       dividerTheme: const DividerThemeData(
         color: Color(0xFF334155),

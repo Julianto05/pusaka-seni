@@ -317,8 +317,8 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                         .lockedEventTitle;
                                     final subtitle =
                                         evTitle != null && evTitle.isNotEmpty
-                                            ? '${evTitle.toUpperCase()} • $_arenaCode • JURI $_juriNumber'
-                                            : 'GELANGGANG $_arenaCode • JURI $_juriNumber';
+                                        ? '${evTitle.toUpperCase()} • $_arenaCode • JURI $_juriNumber'
+                                        : 'GELANGGANG $_arenaCode • JURI $_juriNumber';
                                     return Text(
                                       subtitle,
                                       style: TextStyle(
@@ -1081,91 +1081,181 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                  // Top Success Icon
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: AppColors.emeraldSoft,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.emeraldBorder,
-                        width: 2,
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.check_circle_rounded,
-                      color: AppColors.emerald,
-                      size: 32,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                        // Top Success Icon
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: AppColors.emeraldSoft,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.emeraldBorder,
+                              width: 2,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.check_circle_rounded,
+                            color: AppColors.emerald,
+                            size: 32,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
 
-                  Text(
-                    'NILAI JURI $_juriNumber BERHASIL DISINKRONKAN',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${_athlete.partai} • ${_category.title.toUpperCase()}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.skyText,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Athlete info card
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(11),
-                    decoration: AppDecorations.softTile(
-                      radius: 12,
-                      color: AppColors.surfaceSoft,
-                      borderColor: AppColors.border,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
                         Text(
-                          _athlete.name.toUpperCase(),
+                          'NILAI JURI $_juriNumber BERHASIL DISINKRONKAN',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
                             color: AppColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Text(
-                          '${_athlete.kontingen} • ${_athlete.pool}',
+                          '${_athlete.partai} • ${_category.title.toUpperCase()}',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
-                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.skyText,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                        const SizedBox(height: 14),
 
-                  // Score detail cards
-                  if (kebenaran != null) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 9,
-                            ),
+                        // Athlete info card
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(11),
+                          decoration: AppDecorations.softTile(
+                            radius: 12,
+                            color: AppColors.surfaceSoft,
+                            borderColor: AppColors.border,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _athlete.name.toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${_athlete.kontingen} • ${_athlete.pool}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Score detail cards
+                        if (kebenaran != null) ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 9,
+                                  ),
+                                  decoration: AppDecorations.softTile(
+                                    radius: 12,
+                                    color: AppColors.surfaceSoft,
+                                    borderColor: AppColors.border,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'Kebenaran',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: AppColors.textSecondary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        kebenaran.toStringAsFixed(2),
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w900,
+                                          fontFamily: 'monospace',
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Salah: ${mistakes ?? 0}x',
+                                        style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.skySoft,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: AppColors.skyBorder,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'Kemantapan',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: AppColors.skyText,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '+${(kemantapan ?? 0.0).toStringAsFixed(2)}',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w900,
+                                          fontFamily: 'monospace',
+                                          color: AppColors.skyText,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Bonus',
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+
+                        if (attackDefense != null) ...[
+                          Container(
+                            padding: const EdgeInsets.all(10),
                             decoration: AppDecorations.softTile(
                               radius: 12,
                               color: AppColors.surfaceSoft,
@@ -1173,334 +1263,251 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                             ),
                             child: Column(
                               children: [
-                                Text(
-                                  'Kebenaran',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: AppColors.textSecondary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'Nilai Awal Penampilan:',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    Text(
+                                      ScoringGandaWidget.baseScore
+                                          .toStringAsFixed(2),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.emerald,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  kebenaran.toStringAsFixed(2),
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                    fontFamily: 'monospace',
-                                    color: AppColors.textPrimary,
-                                  ),
+                                Divider(color: AppColors.border, height: 12),
+                                _buildGandaAspectRow(
+                                  'Teknik Serang Bela:',
+                                  attackDefense,
                                 ),
-                                Text(
-                                  'Salah: ${mistakes ?? 0}x',
-                                  style: const TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
+                                const SizedBox(height: 4),
+                                _buildGandaAspectRow(
+                                  'Kemantapan & Keselarasan:',
+                                  firmnessHarmony ?? 0.0,
                                 ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.skySoft,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.skyBorder),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Kemantapan',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: AppColors.skyText,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                const SizedBox(height: 4),
+                                _buildGandaAspectRow(
+                                  'Penjiwaan & Karakter:',
+                                  soulfulness ?? 0.0,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '+${(kemantapan ?? 0.0).toStringAsFixed(2)}',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                    fontFamily: 'monospace',
-                                    color: AppColors.skyText,
-                                  ),
-                                ),
-                                Text(
-                                  'Bonus',
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    color: AppColors.textMuted,
-                                  ),
+                                Divider(color: AppColors.border, height: 12),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'Total Penambahan Nilai:',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.emeraldText,
+                                      ),
+                                    ),
+                                    Text(
+                                      '+${(attackDefense + (firmnessHarmony ?? 0.0) + (soulfulness ?? 0.0)).toStringAsFixed(2)}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.emerald,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-
-                  if (attackDefense != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: AppDecorations.softTile(
-                        radius: 12,
-                        color: AppColors.surfaceSoft,
-                        borderColor: AppColors.border,
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Nilai Awal Penampilan:',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              Text(
-                                ScoringGandaWidget.baseScore.toStringAsFixed(2),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.emerald,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Divider(color: AppColors.border, height: 12),
-                          _buildGandaAspectRow(
-                            'Teknik Serang Bela:',
-                            attackDefense,
-                          ),
-                          const SizedBox(height: 4),
-                          _buildGandaAspectRow(
-                            'Kemantapan & Keselarasan:',
-                            firmnessHarmony ?? 0.0,
-                          ),
-                          const SizedBox(height: 4),
-                          _buildGandaAspectRow(
-                            'Penjiwaan & Karakter:',
-                            soulfulness ?? 0.0,
-                          ),
-                          Divider(color: AppColors.border, height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Total Penambahan Nilai:',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.emeraldText,
-                                ),
-                              ),
-                              Text(
-                                '+${(attackDefense + (firmnessHarmony ?? 0.0) + (soulfulness ?? 0.0)).toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.emerald,
-                                ),
-                              ),
-                            ],
-                          ),
+                          const SizedBox(height: 10),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
 
-                  // Massive Total Score Card
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 14,
-                      horizontal: 16,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF059669), Color(0xFF047857)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.emerald.withValues(alpha: 0.28),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        const Text(
-                          'TOTAL NILAI JURI AKHIR',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.0,
-                            color: Color(0xFFD1FAE5),
+                        // Massive Total Score Card
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 14,
+                            horizontal: 16,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF059669), Color(0xFF047857)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.emerald.withValues(
+                                  alpha: 0.28,
+                                ),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              const Text(
+                                'TOTAL NILAI JURI AKHIR',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.0,
+                                  color: Color(0xFFD1FAE5),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  totalScore.toStringAsFixed(2),
+                                  style: const TextStyle(
+                                    fontSize: 48,
+                                    fontWeight: FontWeight.w900,
+                                    fontFamily: 'monospace',
+                                    color: Colors.white,
+                                    letterSpacing: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            totalScore.toStringAsFixed(2),
-                            style: const TextStyle(
-                              fontSize: 48,
-                              fontWeight: FontWeight.w900,
-                              fontFamily: 'monospace',
-                              color: Colors.white,
-                              letterSpacing: 1.5,
+                        const SizedBox(height: 14),
+
+                        // Waiting / Endorsed indicator
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isMatchFinalized
+                                ? AppColors.emeraldSoft
+                                : AppColors.skySoft,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isMatchFinalized
+                                  ? AppColors.emeraldBorder
+                                  : AppColors.skyBorder,
                             ),
                           ),
+                          child: Row(
+                            children: [
+                              if (isMatchFinalized)
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  size: 16,
+                                  color: AppColors.emerald,
+                                )
+                              else
+                                const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.sky,
+                                  ),
+                                ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  isMatchFinalized
+                                      ? 'Partai telah disahkan Dewan. Menunggu partai berikutnya...'
+                                      : 'Menunggu Dewan Pertandingan mengesahkan partai atau memulai partai berikutnya...',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: isMatchFinalized
+                                        ? AppColors.emeraldText
+                                        : AppColors.skyText,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+                        const SizedBox(height: 14),
 
-                  // Waiting / Endorsed indicator
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isMatchFinalized
-                          ? AppColors.emeraldSoft
-                          : AppColors.skySoft,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isMatchFinalized
-                            ? AppColors.emeraldBorder
-                            : AppColors.skyBorder,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
+                        // Locked while waiting for Dewan; closeable only after Dewan finalizes
                         if (isMatchFinalized)
-                          const Icon(
-                            Icons.verified_rounded,
-                            size: 16,
-                            color: AppColors.emerald,
+                          SizedBox(
+                            width: double.infinity,
+                            height: 44,
+                            child: OutlinedButton(
+                              onPressed: () {
+                                Navigator.of(ctx).pop();
+                              },
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: AppColors.surfaceSoft,
+                                foregroundColor: AppColors.textPrimary,
+                                side: BorderSide(color: AppColors.borderStrong),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'TUTUP (MENUNGGU PARTAI BERIKUTNYA)',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
                           )
                         else
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.sky,
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.amberSoft,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.amberBorder),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.lock_clock_rounded,
+                                  size: 15,
+                                  color: AppColors.amber,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'TERKUNCI — MENUNGGU PENGESAHAN DEWAN',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.amberText,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            isMatchFinalized
-                                ? 'Partai telah disahkan Dewan. Menunggu partai berikutnya...'
-                                : 'Menunggu Dewan Pertandingan mengesahkan partai atau memulai partai berikutnya...',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              color: isMatchFinalized
-                                  ? AppColors.emeraldText
-                                  : AppColors.skyText,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-
-                  // Locked while waiting for Dewan; closeable only after Dewan finalizes
-                  if (isMatchFinalized)
-                    SizedBox(
-                      width: double.infinity,
-                      height: 44,
-                      child: OutlinedButton(
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                        },
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: AppColors.surfaceSoft,
-                          foregroundColor: AppColors.textPrimary,
-                          side: BorderSide(color: AppColors.borderStrong),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'TUTUP (MENUNGGU PARTAI BERIKUTNYA)',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 11,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.amberSoft,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.amberBorder),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.lock_clock_rounded,
-                            size: 15,
-                            color: AppColors.amber,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'TERKUNCI — MENUNGGU PENGESAHAN DEWAN',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.amberText,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
+                ),
               ),
-            ),
-          ),
-        ),
-      );
+            );
           },
         );
       },
@@ -1686,124 +1693,136 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
       child: ListenableBuilder(
         listenable: AppThemeController.instance,
         builder: (context, _) => Scaffold(
-        backgroundColor: AppColors.background,
-        body: Container(
-          decoration: AppDecorations.pageBackground,
-          child: SafeArea(
-            top: !_isFullScreen,
-            bottom: false,
-            left: true,
-            right: true,
-            child: Stack(
-              children: [
-                // Main Layout Padding
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: _isFullScreen ? 6 : 8,
-                    vertical: _isFullScreen ? 3 : 6,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Top App Header
-                      ScoringHeader(
-                        arenaCode: _arenaCode,
-                        juriNumber: _juriNumber,
-                        athlete: _athlete,
-                        category: _category,
-                        currentScore: currentScore,
-                        isFullScreen: _isFullScreen,
-                        onToggleFullScreen: _toggleFullScreen,
-                        onBackToMenu: _handleBackToPortal,
-                        juriStatus: GelanggangSyncService.instance
-                            .getJuriStatus(
-                              _juriNumber,
-                              arenaCode: _arenaCode,
-                            ),
-                        onToggleReady: _showJuriReadyPopup,
-                        // Live Timer synced from Time Keeper
-                        timerRemainingSeconds: GelanggangSyncService.instance
-                            .getArenaState(_arenaCode)
-                            .timerRemainingSeconds,
-                        timerStatus: GelanggangSyncService.instance
-                            .getArenaState(_arenaCode)
-                            .timerStatus,
-                        // Baku specific header indicators
-                        currentJurusNumber: activeJurus?.jurusNumber,
-                        totalJurusInGroup: activeJurus?.totalJurusInGroup,
-                        currentJurusMistakes: _category.isBaku
-                            ? (_currentJurusIndex < _mistakesPerJurus.length
-                                  ? _mistakesPerJurus[_currentJurusIndex]
-                                  : 0)
-                            : null,
-                        currentJurusGerakan: activeJurus?.totalGerakan,
-                      ),
-                      const SizedBox(height: 6),
-
-                    if (_isScoreSubmitted) ...[
-                      _buildSubmittedStandbyBanner(),
-                      const SizedBox(height: 6),
-                    ],
-
-                    // Main Scoring View Body (Baku vs Ganda)
-                    Expanded(
-                      child: _category.isBaku
-                          ? ScoringBakuWidget(
-                              athlete: _athlete,
-                              juriNumber: _juriNumber,
-                              category: _category,
-                              jurusList: _jurusList,
-                              currentJurusIndex: _currentJurusIndex,
-                              mistakesPerJurus: _mistakesPerJurus,
-                              scoreKemantapan: _scoreKemantapan,
-                              isCompleted: _isCompleted,
-                              isJuriReady: GelanggangSyncService.instance
-                                  .isJuriReady(_juriNumber, arenaCode: _arenaCode),
-                              onRequireReady: _showJuriReadyPopup,
-                              onWrongAction: _handleWrongAction,
-                              onNextAction: _handleNextAction,
-                              onResetAction: _handleResetBaku,
-                              onSelectKemantapan: _handleSelectKemantapan,
-                              onSubmitFinalScore: _handleSubmitFinalBaku,
-                            )
-                          : ScoringGandaWidget(
-                              athlete: _athlete,
-                              juriNumber: _juriNumber,
-                              category: _category,
-                              attackDefense: _attackDefense,
-                              firmnessHarmony: _firmnessHarmony,
-                              soulfulness: _soulfulness,
-                              isJuriReady: GelanggangSyncService.instance
-                                  .isJuriReady(_juriNumber, arenaCode: _arenaCode),
-                              onRequireReady: _showJuriReadyPopup,
-                              onSelectAttackDefense: (v) =>
-                                  _selectGandaAspect(() => _attackDefense = v),
-                              onSelectFirmnessHarmony: (v) =>
-                                  _selectGandaAspect(() => _firmnessHarmony = v),
-                              onSelectSoulfulness: (v) =>
-                                  _selectGandaAspect(() => _soulfulness = v),
-                              onResetAction: _handleResetGanda,
-                              onSubmitScores: _handleSubmitGanda,
-                            ),
+          backgroundColor: AppColors.background,
+          body: Container(
+            decoration: AppDecorations.pageBackground,
+            child: SafeArea(
+              top: !_isFullScreen,
+              bottom: false,
+              left: true,
+              right: true,
+              child: Stack(
+                children: [
+                  // Main Layout Padding
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: _isFullScreen ? 6 : 8,
+                      vertical: _isFullScreen ? 3 : 6,
                     ),
-                  ],
-                ),
-              ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Top App Header
+                        ScoringHeader(
+                          arenaCode: _arenaCode,
+                          juriNumber: _juriNumber,
+                          athlete: _athlete,
+                          category: _category,
+                          currentScore: currentScore,
+                          isFullScreen: _isFullScreen,
+                          onToggleFullScreen: _toggleFullScreen,
+                          onBackToMenu: _handleBackToPortal,
+                          juriStatus: GelanggangSyncService.instance
+                              .getJuriStatus(
+                                _juriNumber,
+                                arenaCode: _arenaCode,
+                              ),
+                          onToggleReady: _showJuriReadyPopup,
+                          // Live Timer synced from Time Keeper
+                          timerRemainingSeconds: GelanggangSyncService.instance
+                              .getArenaState(_arenaCode)
+                              .timerRemainingSeconds,
+                          timerStatus: GelanggangSyncService.instance
+                              .getArenaState(_arenaCode)
+                              .timerStatus,
+                          // Baku specific header indicators
+                          currentJurusNumber: activeJurus?.jurusNumber,
+                          totalJurusInGroup: activeJurus?.totalJurusInGroup,
+                          currentJurusMistakes: _category.isBaku
+                              ? (_currentJurusIndex < _mistakesPerJurus.length
+                                    ? _mistakesPerJurus[_currentJurusIndex]
+                                    : 0)
+                              : null,
+                          currentJurusGerakan: activeJurus?.totalGerakan,
+                        ),
+                        const SizedBox(height: 6),
 
-              // Portrait Mode Advisory Overlay (Dismissible)
-              if (isPortrait && !_dismissPortraitAdvisory)
-                Positioned.fill(
-                  child: PortraitAdvisoryBanner(
-                    onDismiss: () {
-                      setState(() => _dismissPortraitAdvisory = true);
-                    },
+                        if (_isScoreSubmitted) ...[
+                          _buildSubmittedStandbyBanner(),
+                          const SizedBox(height: 6),
+                        ],
+
+                        // Main Scoring View Body (Baku vs Ganda)
+                        Expanded(
+                          child: _category.isBaku
+                              ? ScoringBakuWidget(
+                                  athlete: _athlete,
+                                  juriNumber: _juriNumber,
+                                  category: _category,
+                                  jurusList: _jurusList,
+                                  currentJurusIndex: _currentJurusIndex,
+                                  mistakesPerJurus: _mistakesPerJurus,
+                                  scoreKemantapan: _scoreKemantapan,
+                                  isCompleted: _isCompleted,
+                                  isJuriReady: GelanggangSyncService.instance
+                                      .isJuriReady(
+                                        _juriNumber,
+                                        arenaCode: _arenaCode,
+                                      ),
+                                  onRequireReady: _showJuriReadyPopup,
+                                  onWrongAction: _handleWrongAction,
+                                  onNextAction: _handleNextAction,
+                                  onResetAction: _handleResetBaku,
+                                  onSelectKemantapan: _handleSelectKemantapan,
+                                  onSubmitFinalScore: _handleSubmitFinalBaku,
+                                )
+                              : ScoringGandaWidget(
+                                  athlete: _athlete,
+                                  juriNumber: _juriNumber,
+                                  category: _category,
+                                  attackDefense: _attackDefense,
+                                  firmnessHarmony: _firmnessHarmony,
+                                  soulfulness: _soulfulness,
+                                  isJuriReady: GelanggangSyncService.instance
+                                      .isJuriReady(
+                                        _juriNumber,
+                                        arenaCode: _arenaCode,
+                                      ),
+                                  onRequireReady: _showJuriReadyPopup,
+                                  onSelectAttackDefense: (v) =>
+                                      _selectGandaAspect(
+                                        () => _attackDefense = v,
+                                      ),
+                                  onSelectFirmnessHarmony: (v) =>
+                                      _selectGandaAspect(
+                                        () => _firmnessHarmony = v,
+                                      ),
+                                  onSelectSoulfulness: (v) =>
+                                      _selectGandaAspect(
+                                        () => _soulfulness = v,
+                                      ),
+                                  onResetAction: _handleResetGanda,
+                                  onSubmitScores: _handleSubmitGanda,
+                                ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-            ],
+
+                  // Portrait Mode Advisory Overlay (Dismissible)
+                  if (isPortrait && !_dismissPortraitAdvisory)
+                    Positioned.fill(
+                      child: PortraitAdvisoryBanner(
+                        onDismiss: () {
+                          setState(() => _dismissPortraitAdvisory = true);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
-        ),
-      ),
       ),
     );
   }

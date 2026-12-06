@@ -25,7 +25,10 @@ class ConfirmGandaDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     const double baseScore = 9.10;
     final double totalAddition = attackDefense + firmnessHarmony + soulfulness;
-    final double totalScore = (baseScore + totalAddition).clamp(baseScore, 10.00);
+    final double totalScore = (baseScore + totalAddition).clamp(
+      baseScore,
+      10.00,
+    );
     final maxH = MediaQuery.sizeOf(context).height * 0.88;
 
     return Dialog(

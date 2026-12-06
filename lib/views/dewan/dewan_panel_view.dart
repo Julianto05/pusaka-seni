@@ -221,8 +221,8 @@ class _DewanPanelViewState extends State<DewanPanelView> {
     try {
       // Hydrate official finalized scores from backend so completed participants
       // keep their exact `SELESAI` status without auto-starting unplayed matches.
-      final serverScores =
-          await PusakaSeniApiService().fetchFinalizedScoresByPeserta();
+      final serverScores = await PusakaSeniApiService()
+          .fetchFinalizedScoresByPeserta();
       if (mounted && serverScores.isNotEmpty) {
         sync.hydrateFinalizedScores(serverScores, arenaCode: _arenaCode);
       }
@@ -1030,15 +1030,14 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                   arenaState.timerStatus.toLowerCase() == 'running';
 
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: AppDecorations.softTile(radius: 12),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.timer_rounded,
-                      size: 15,
-                      color: AppColors.teal,
-                    ),
+                    Icon(Icons.timer_rounded, size: 15, color: AppColors.teal),
                     const SizedBox(width: 6),
                     Text(
                       'Durasi Waktu:',

@@ -21,7 +21,9 @@ enum SeniCategory {
     final lower = val.toLowerCase();
     if (lower.contains('beregu')) return SeniCategory.beregu;
     if (lower.contains('ganda')) return SeniCategory.ganda;
-    if (lower.contains('solo') || lower.contains('kreatif') || lower.contains('kreasi')) {
+    if (lower.contains('solo') ||
+        lower.contains('kreatif') ||
+        lower.contains('kreasi')) {
       return SeniCategory.soloKreatif;
     }
     return SeniCategory.tunggal;
@@ -38,10 +40,7 @@ enum TimeCategoryMode {
 
   const TimeCategoryMode(this.title, this.durationSeconds);
 
-  static TimeCategoryMode fromSync({
-    String? modeTitle,
-    int? durationSeconds,
-  }) {
+  static TimeCategoryMode fromSync({String? modeTitle, int? durationSeconds}) {
     for (final mode in TimeCategoryMode.values) {
       if (modeTitle != null && mode.title == modeTitle) {
         return mode;
@@ -83,7 +82,13 @@ class JurusModel {
       {'no': 4, 'group': 'Tangan kosong', 'sub': 4, 'inGroup': 7, 'gerakan': 7},
       {'no': 5, 'group': 'Tangan kosong', 'sub': 5, 'inGroup': 7, 'gerakan': 6},
       {'no': 6, 'group': 'Tangan kosong', 'sub': 6, 'inGroup': 7, 'gerakan': 8},
-      {'no': 7, 'group': 'Tangan kosong', 'sub': 7, 'inGroup': 7, 'gerakan': 11},
+      {
+        'no': 7,
+        'group': 'Tangan kosong',
+        'sub': 7,
+        'inGroup': 7,
+        'gerakan': 11,
+      },
       {'no': 8, 'group': 'Golok', 'sub': 1, 'inGroup': 3, 'gerakan': 7},
       {'no': 9, 'group': 'Golok', 'sub': 2, 'inGroup': 3, 'gerakan': 6},
       {'no': 10, 'group': 'Golok', 'sub': 3, 'inGroup': 3, 'gerakan': 12},
@@ -139,7 +144,8 @@ class JurusModel {
     int? targetDurationSeconds,
   }) {
     final title = modeTitle?.toLowerCase() ?? '';
-    if (targetDurationSeconds == 80 || (title.contains('tangan kosong') && !title.contains('senjata'))) {
+    if (targetDurationSeconds == 80 ||
+        (title.contains('tangan kosong') && !title.contains('senjata'))) {
       return getTunggalTanganKosongJurus();
     }
     if (targetDurationSeconds == 100 || title.contains('senjata')) {
@@ -274,7 +280,8 @@ class AthleteModel {
   }) {
     final poolMap = json['pool'] is Map ? json['pool'] as Map : null;
     final eventMap = json['event'] is Map ? json['event'] as Map : null;
-    final poolName = overridePoolName ??
+    final poolName =
+        overridePoolName ??
         poolMap?['pool_name']?.toString() ??
         poolMap?['nama_pool']?.toString() ??
         'Pool A';
@@ -287,16 +294,19 @@ class AthleteModel {
       documentId:
           json['documentId']?.toString() ?? json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? 'Pesilat',
-      kontingen: json['kontingen']?.toString() ??
+      kontingen:
+          json['kontingen']?.toString() ??
           json['perguruan']?.toString() ??
           'Kontingen IPSI',
-      category: overrideCategory ??
+      category:
+          overrideCategory ??
           json['kategori_seni']?.toString() ??
           poolMap?['kategori']?.toString() ??
           'tunggal',
       pool: poolName,
       poolDocId: poolDoc,
-      partai: overridePartai ??
+      partai:
+          overridePartai ??
           json['nomor_partai']?.toString() ??
           (json['id'] != null ? 'Partai ${json['id']}' : 'Partai 1'),
       eventId: evId,
