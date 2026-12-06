@@ -509,7 +509,7 @@ class _AthleteSelectorDialogState extends State<AthleteSelectorDialog> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '${ath.kontingen} • ${ath.category.toUpperCase()} • ${ath.pool}',
+                                          '${ath.kontingen} • ${SeniCategory.fromString(ath.category).title.toUpperCase()} • ${ath.pool}',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(

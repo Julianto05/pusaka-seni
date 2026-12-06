@@ -18,12 +18,17 @@ enum SeniCategory {
 
   static SeniCategory fromString(String? val) {
     if (val == null) return SeniCategory.tunggal;
-    final lower = val.toLowerCase();
-    if (lower.contains('beregu')) return SeniCategory.beregu;
-    if (lower.contains('ganda')) return SeniCategory.ganda;
-    if (lower.contains('solo') ||
-        lower.contains('kreatif') ||
-        lower.contains('kreasi')) {
+    final normalized = val.toLowerCase().trim().replaceAll(
+      RegExp(r'[\s\-]+'),
+      '_',
+    );
+    if (normalized.contains('beregu')) return SeniCategory.beregu;
+    if (normalized.contains('ganda')) return SeniCategory.ganda;
+    if (normalized == 'tunggal_bebas' ||
+        normalized.contains('bebas') ||
+        normalized.contains('solo') ||
+        normalized.contains('kreatif') ||
+        normalized.contains('kreasi')) {
       return SeniCategory.soloKreatif;
     }
     return SeniCategory.tunggal;
@@ -288,6 +293,13 @@ class AthleteModel {
     final poolDoc = overridePoolDocId ?? poolMap?['documentId']?.toString();
     final evId = overrideEventId ?? eventMap?['id']?.toString();
     final evDoc = overrideEventDocId ?? eventMap?['documentId']?.toString();
+    String? nonEmpty(String? s) =>
+        (s != null && s.trim().isNotEmpty) ? s.trim() : null;
+    final resolvedCategory =
+        nonEmpty(json['kategori_seni']?.toString()) ??
+        nonEmpty(overrideCategory) ??
+        nonEmpty(poolMap?['kategori']?.toString()) ??
+        'tunggal';
 
     return AthleteModel(
       id: json['id']?.toString() ?? '',
@@ -298,11 +310,7 @@ class AthleteModel {
           json['kontingen']?.toString() ??
           json['perguruan']?.toString() ??
           'Kontingen IPSI',
-      category:
-          overrideCategory ??
-          json['kategori_seni']?.toString() ??
-          poolMap?['kategori']?.toString() ??
-          'tunggal',
+      category: resolvedCategory,
       pool: poolName,
       poolDocId: poolDoc,
       partai:
