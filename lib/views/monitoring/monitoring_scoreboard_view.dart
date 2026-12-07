@@ -6,6 +6,7 @@ import '../../models/scoring_models.dart';
 import '../../services/app_link_helper.dart';
 import '../../services/gelanggang_sync_service.dart';
 import '../../theme/app_theme.dart';
+import '../scoring/components/modals/exit_confirm_dialog.dart';
 
 class MonitoringScoreboardView extends StatefulWidget {
   final VoidCallback onBackToPortal;
@@ -38,8 +39,17 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
   double _standardDeviation = 0.0;
   double _dewanPenalties = 0.0;
   bool _isFinalized = false;
+  PoolWinnerAnnouncement? _winnerAnnouncement;
 
   final List<Map<String, dynamic>> _juriStatus = [];
+
+  /// Displays only the Arena Name (e.g. `GELANGGANG 1`), hiding the arena code.
+  String get _displayArenaName {
+    final cleaned = _arenaCode
+        .replaceAll(RegExp(r'\s*\([^)]*\)\s*$'), '')
+        .trim();
+    return cleaned.isNotEmpty ? cleaned : _arenaCode;
+  }
 
   @override
   void initState() {
@@ -87,6 +97,7 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
     _standardDeviation = state.calculateStandardDeviation();
     _dewanPenalties = state.calculateTotalPenalties();
     _isFinalized = state.isMatchFinalized;
+    _winnerAnnouncement = state.winnerAnnouncement;
     _officialScore = _isFinalized
         ? state.officialFinalScore
         : (_medianJuri - _dewanPenalties).clamp(0.0, 99.0);
@@ -239,6 +250,14 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, constraints) {
+                        if (_winnerAnnouncement != null &&
+                            _winnerAnnouncement!.isVisible &&
+                            _winnerAnnouncement!.winners.isNotEmpty) {
+                          return _buildWinnerAnnouncementView(
+                            _winnerAnnouncement!,
+                            constraints,
+                          );
+                        }
                         final isLandscape =
                             constraints.maxWidth >= 600 &&
                             constraints.maxHeight >= 280;
@@ -255,6 +274,341 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildWinnerAnnouncementView(
+    PoolWinnerAnnouncement announcement,
+    BoxConstraints constraints,
+  ) {
+    final bool isWide = constraints.maxWidth >= 720;
+    final bool isCompactH = constraints.maxHeight < 420;
+    final winners = announcement.winners;
+    final WinnerEntry? first = winners.isNotEmpty ? winners[0] : null;
+    final List<WinnerEntry> runnersUp = winners.length > 1
+        ? winners.sublist(1)
+        : [];
+
+    Widget buildHeaderBanner() {
+      return Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: isCompactH ? 8 : 14,
+        ),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'PENGUMUMAN PEMENANG',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: isCompactH ? 18 : 26,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.8,
+                color: const Color(0xFFFEF08A),
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '${announcement.categoryTitle.toUpperCase()} • ${announcement.poolName.toUpperCase()} • $_displayArenaName',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: isCompactH ? 11.5 : 14,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget buildWinnerCard(WinnerEntry w, {bool isChampion = false}) {
+      final Color headerBg;
+      final Color headerText;
+      final Color borderColor;
+
+      if (w.rankOrder == 1) {
+        headerBg = const Color(0xFFEAB308);
+        headerText = const Color(0xFF422006);
+        borderColor = const Color(0xFFEAB308);
+      } else if (w.rankOrder == 2) {
+        headerBg = const Color(0xFF64748B);
+        headerText = Colors.white;
+        borderColor = const Color(0xFF94A3B8);
+      } else {
+        headerBg = const Color(0xFFB45309);
+        headerText = Colors.white;
+        borderColor = const Color(0xFFD97706);
+      }
+
+      return Container(
+        decoration: AppDecorations.card(
+          radius: isChampion ? 20 : 16,
+          color: AppColors.surface,
+          borderColor: borderColor,
+          borderWidth: isChampion ? 2.2 : 1.5,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: isChampion
+                    ? (isCompactH ? 6 : 9)
+                    : (isCompactH ? 5 : 7),
+              ),
+              color: headerBg,
+              child: Text(
+                w.rankLabel,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: isChampion
+                      ? (isCompactH ? 14 : 18)
+                      : (isCompactH ? 11.5 : 14),
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2,
+                  color: headerText,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isChampion ? 18 : 12,
+                  vertical: isChampion
+                      ? (isCompactH ? 6 : 10)
+                      : (isCompactH ? 6 : 9),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        w.athleteName.toUpperCase(),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: isChampion
+                              ? (isCompactH ? 22 : 34)
+                              : (isCompactH ? 16 : 21),
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.6,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: isCompactH ? 1 : 3),
+                    Text(
+                      w.kontingen.toUpperCase(),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: isChampion
+                            ? (isCompactH ? 12 : 16)
+                            : (isCompactH ? 10.5 : 13),
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    SizedBox(height: isCompactH ? 5 : 8),
+                    // Primary Score + Standard Deviation + Time row
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isChampion ? 16 : 11,
+                              vertical: isChampion ? 5 : 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: w.rankOrder == 1
+                                  ? const Color(0xFFFEF9C3)
+                                  : AppColors.surfaceSoft,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: w.rankOrder == 1
+                                    ? const Color(0xFFEAB308)
+                                    : AppColors.border,
+                              ),
+                            ),
+                            child: Text(
+                              'SKOR ${w.score.toStringAsFixed(3)}',
+                              style: TextStyle(
+                                fontSize: isChampion
+                                    ? (isCompactH ? 18 : 26)
+                                    : (isCompactH ? 14 : 18),
+                                fontWeight: FontWeight.w900,
+                                fontFamily: 'monospace',
+                                color: w.rankOrder == 1
+                                    ? const Color(0xFF854D0E)
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isChampion ? 12 : 9,
+                              vertical: isChampion ? 5 : 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.emeraldSoft,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: AppColors.emeraldBorder,
+                              ),
+                            ),
+                            child: Text(
+                              'DEVIASI ${w.effectiveStdDev.toStringAsFixed(9)}',
+                              style: TextStyle(
+                                fontSize: isChampion
+                                    ? (isCompactH ? 13 : 17)
+                                    : (isCompactH ? 11 : 13.5),
+                                fontWeight: FontWeight.w800,
+                                fontFamily: 'monospace',
+                                color: AppColors.emeraldText,
+                              ),
+                            ),
+                          ),
+                          if (w.performanceTime != null &&
+                              w.performanceTime!.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isChampion ? 11 : 8,
+                                vertical: isChampion ? 5 : 3.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.skySoft,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppColors.skyBorder),
+                              ),
+                              child: Text(
+                                'WAKTU ${w.performanceTime}',
+                                style: TextStyle(
+                                  fontSize: isChampion
+                                      ? (isCompactH ? 13 : 16)
+                                      : (isCompactH ? 11 : 13),
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'monospace',
+                                  color: AppColors.skyText,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    // All Individual Judge Scores
+                    if (w.juriScores.isNotEmpty) ...[
+                      SizedBox(height: isCompactH ? 5 : 8),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (int i = 0; i < w.juriScores.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 5),
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: isChampion ? 9 : 7,
+                                  vertical: isChampion ? 3.5 : 2.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceSoft,
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Text(
+                                  'Juri ${i + 1}: ${w.juriScores[i].toStringAsFixed(2)}',
+                                  style: TextStyle(
+                                    fontSize: isChampion
+                                        ? (isCompactH ? 11 : 13.5)
+                                        : (isCompactH ? 10 : 11.5),
+                                    fontWeight: FontWeight.w800,
+                                    fontFamily: 'monospace',
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (!isWide) {
+      return SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          children: [
+            buildHeaderBanner(),
+            const SizedBox(height: 12),
+            for (final w in winners) ...[
+              SizedBox(
+                height: w.rankOrder == 1 ? 210 : 180,
+                child: buildWinnerCard(w, isChampion: w.rankOrder == 1),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        buildHeaderBanner(),
+        SizedBox(height: isCompactH ? 8 : 12),
+        if (first != null)
+          Expanded(flex: 5, child: buildWinnerCard(first, isChampion: true)),
+        if (runnersUp.isNotEmpty) ...[
+          SizedBox(height: isCompactH ? 8 : 12),
+          Expanded(
+            flex: 4,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (int i = 0; i < runnersUp.length; i++) ...[
+                  if (i > 0) SizedBox(width: isCompactH ? 8 : 12),
+                  Expanded(child: buildWinnerCard(runnersUp[i])),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -747,16 +1101,25 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
           return Row(
             children: [
               IconButton(
-                onPressed: widget.onBackToPortal,
+                onPressed: () async {
+                  final ok = await showExitArenaConfirmDialog(
+                    context: context,
+                    arenaCode: _arenaCode,
+                    viewLabel: 'Monitoring',
+                  );
+                  if (ok && mounted) {
+                    widget.onBackToPortal();
+                  }
+                },
                 tooltip: 'Kembali ke Portal',
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 13),
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
                   foregroundColor: AppColors.textPrimary,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
@@ -901,8 +1264,8 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
               if (!isVeryNarrow) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3.5,
+                    horizontal: 8,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.blueSoft,
@@ -910,11 +1273,11 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                     border: Border.all(color: AppColors.blueBorder),
                   ),
                   child: Text(
-                    _arenaCode,
+                    _displayArenaName,
                     style: TextStyle(
-                      fontSize: 9,
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.bold,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
                       color: AppColors.blueText,
                     ),
                   ),
@@ -945,12 +1308,12 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                         tooltip: 'Buka Scoreboard di Tab Baru',
                         icon: const Icon(
                           Icons.open_in_new_rounded,
-                          size: 14,
+                          size: 16,
                           color: AppColors.blue,
                         ),
                         constraints: const BoxConstraints(
-                          minWidth: 28,
-                          minHeight: 28,
+                          minWidth: 34,
+                          minHeight: 34,
                         ),
                         padding: EdgeInsets.zero,
                         style: IconButton.styleFrom(
@@ -959,7 +1322,7 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                           visualDensity: VisualDensity.compact,
                           side: BorderSide(color: AppColors.blueBorder),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                         ),
                       ),
@@ -970,9 +1333,9 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
               ],
 
               const ThemeToggleButton(
-                buttonSize: 28,
-                iconSize: 15,
-                borderRadius: 8,
+                buttonSize: 34,
+                iconSize: 17,
+                borderRadius: 10,
               ),
               const SizedBox(width: 5),
 
@@ -985,15 +1348,15 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                   _isFullScreen
                       ? Icons.fullscreen_exit_rounded
                       : Icons.fullscreen_rounded,
-                  size: 16,
+                  size: 18,
                 ),
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
                   foregroundColor: AppColors.textPrimary,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),

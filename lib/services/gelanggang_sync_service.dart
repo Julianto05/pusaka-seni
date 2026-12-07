@@ -42,11 +42,15 @@ class GelanggangArenaState {
   bool hasDewanJuriCount = false;
   final Map<int, Map<String, dynamic>> juriScores = {};
 
-  // Dewan Penalties & Match Finalization
+  // Dewan Penalties, Match Finalization & Pool Winner Announcement
   final List<PenaltyDeduction> penalties = [];
   bool isMatchFinalized = false;
   double officialFinalScore = 0.0;
   final Map<String, double> finalizedAthletes = {};
+  final Map<String, double> finalizedStdDevs = {};
+  final Map<String, FinalizedScoreDetail> finalizedDetails = {};
+  PoolWinnerAnnouncement? winnerAnnouncement;
+  final Map<int, WinnerEntry> syncedWinnerSlots = {};
 
   // Ongoing Juri Sessions (persists across accidental exit/re-entry)
   final Map<int, Map<String, dynamic>> juriOngoingSessions = {};
@@ -57,6 +61,7 @@ class GelanggangArenaState {
   // Cloud sync bookkeeping per sync key (prevents stale overwrites & duplicates)
   final Map<String, String> remoteDocIds = {};
   final Map<String, int> keyRevisions = {};
+  final Map<String, int> remoteServerUpdatedAtMs = {};
   int claimsResetRevision = 0;
 
   GelanggangArenaState({
@@ -150,7 +155,8 @@ class GelanggangArenaState {
     for (int i = 1; i <= activeJuriCount; i++) {
       final j = juriScores[i];
       if (j != null) {
-        scores.add((j['score'] as num?)?.toDouble() ?? defaultBaseScore);
+        final raw = (j['score'] as num?)?.toDouble() ?? defaultBaseScore;
+        scores.add((raw * 100.0).round() / 100.0);
       }
     }
     return scores;
@@ -169,14 +175,7 @@ class GelanggangArenaState {
 
   double calculateStandardDeviation() {
     if (activeJuriCount < 2) return 0.0;
-    final scores = _activeJuriScoreValues();
-    if (scores.length < 2) return 0.0;
-    final double mean = scores.reduce((a, b) => a + b) / scores.length;
-    final double sumSquaredDiff = scores.fold(
-      0.0,
-      (acc, s) => acc + math.pow(s - mean, 2),
-    );
-    return math.sqrt(sumSquaredDiff / scores.length);
+    return FinalizedScoreDetail.computeStdDev(_activeJuriScoreValues());
   }
 }
 
@@ -241,10 +240,13 @@ class GelanggangSyncService extends ChangeNotifier {
   final Map<String, Timer> _pollTimers = {};
   final Map<String, Future<void>> _pullInFlight = {};
   final Map<String, Timer> _debouncedPushes = {};
+  final Set<String> _pushInFlightKeys = {};
+  final Map<String, Future<void> Function()> _pendingPushes = {};
 
   String _activeArenaCode = 'GELANGGANG A';
   bool _isGelanggangVerified = false;
   int _lastRevMs = 0;
+  int _serverClockOffsetMs = 0;
 
   int _selectedJuriNumber = 1; // Locked juri assigned to this mobile device
   late final String _deviceId =
@@ -258,9 +260,22 @@ class GelanggangSyncService extends ChangeNotifier {
   }
 
   int _nextRevisionMs() {
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = DateTime.now().millisecondsSinceEpoch + _serverClockOffsetMs;
     _lastRevMs = now > _lastRevMs ? now : _lastRevMs + 1;
     return _lastRevMs;
+  }
+
+  void _updateServerClockOffset(DateTime? serverNow) {
+    if (serverNow == null) return;
+    final localNowMs = DateTime.now().millisecondsSinceEpoch;
+    final serverMs = serverNow.toUtc().millisecondsSinceEpoch;
+    _serverClockOffsetMs = serverMs - localNowMs;
+  }
+
+  static int _parseServerUpdatedAtMs(Map<String, dynamic> rec) {
+    final raw = rec['updatedAt']?.toString();
+    if (raw == null || raw.isEmpty) return 0;
+    return DateTime.tryParse(raw)?.toUtc().millisecondsSinceEpoch ?? 0;
   }
 
   GelanggangArenaState _ensureArenaState(String arenaCode) {
@@ -446,17 +461,97 @@ class GelanggangSyncService extends ChangeNotifier {
         a.kontingen.trim().toLowerCase() == b.kontingen.trim().toLowerCase();
   }
 
-  /// Merges official finalized scores fetched from backend `/score-akhirs`
-  /// (keyed by `doc:<documentId>` or `id:<id>`) into the arena state.
+  /// Merges official finalized scores (and optional standard deviations)
+  /// fetched from backend `/score-akhirs` into the arena state.
   void hydrateFinalizedScores(
     Map<String, double> scoresByIdentity, {
+    Map<String, double>? stdDevsByIdentity,
     String? arenaCode,
   }) {
     if (scoresByIdentity.isEmpty) return;
     final state = _resolveState(arenaCode);
     state.finalizedAthletes.addAll(scoresByIdentity);
+    if (stdDevsByIdentity != null && stdDevsByIdentity.isNotEmpty) {
+      state.finalizedStdDevs.addAll(stdDevsByIdentity);
+    }
     notifyListeners();
   }
+
+  /// Merges full finalized score details (`akumulasi`, `standar_daviasi`,
+  /// `nilai_juri`, `akurasi_waktu`) fetched from backend `/score-akhirs`.
+  /// Preserves richer local `juriScores`/`stdDev` if a remote entry lacks them.
+  void hydrateFinalizedScoreDetails(
+    Map<String, FinalizedScoreDetail> detailsByIdentity, {
+    String? arenaCode,
+  }) {
+    if (detailsByIdentity.isEmpty) return;
+    final state = _resolveState(arenaCode);
+    for (final entry in detailsByIdentity.entries) {
+      final existing = state.finalizedDetails[entry.key];
+      final incoming = entry.value;
+      final mergedJuriScores = incoming.juriScores.isNotEmpty
+          ? incoming.juriScores
+          : (existing?.juriScores ?? const <double>[]);
+      final mergedStdDev = mergedJuriScores.length >= 2
+          ? FinalizedScoreDetail.computeStdDev(mergedJuriScores)
+          : (incoming.stdDev ?? existing?.stdDev);
+      final mergedTime =
+          (incoming.performanceTime != null &&
+              incoming.performanceTime!.isNotEmpty)
+          ? incoming.performanceTime
+          : existing?.performanceTime;
+      final merged = FinalizedScoreDetail(
+        score: incoming.score,
+        stdDev: mergedStdDev,
+        juriScores: mergedJuriScores,
+        performanceTime: mergedTime,
+      );
+      state.finalizedDetails[entry.key] = merged;
+      state.finalizedAthletes[entry.key] = merged.score;
+      state.finalizedStdDevs[entry.key] = merged.effectiveStdDev;
+    }
+    notifyListeners();
+  }
+
+  FinalizedScoreDetail? getAthleteScoreDetail(
+    AthleteModel a, {
+    String? arenaCode,
+  }) {
+    final details = _resolveState(arenaCode).finalizedDetails;
+    final doc = a.documentId.trim();
+    if (doc.isNotEmpty) {
+      final byDoc = details['doc:$doc'];
+      if (byDoc != null) return byDoc;
+      final id = a.id.trim();
+      if (id.isNotEmpty) return details['id:$id'];
+      return null;
+    }
+    final id = a.id.trim();
+    if (id.isNotEmpty) return details['id:$id'];
+    final key = athleteIdentityKey(a);
+    if (key.isEmpty) return null;
+    return details[key];
+  }
+
+  double? getAthleteStdDev(AthleteModel a, {String? arenaCode}) {
+    final stdDevs = _resolveState(arenaCode).finalizedStdDevs;
+    final doc = a.documentId.trim();
+    if (doc.isNotEmpty) {
+      final byDoc = stdDevs['doc:$doc'];
+      if (byDoc != null) return byDoc;
+      final id = a.id.trim();
+      if (id.isNotEmpty) return stdDevs['id:$id'];
+      return null;
+    }
+    final id = a.id.trim();
+    if (id.isNotEmpty) return stdDevs['id:$id'];
+    final key = athleteIdentityKey(a);
+    if (key.isEmpty) return null;
+    return stdDevs[key];
+  }
+
+  PoolWinnerAnnouncement? getWinnerAnnouncement({String? arenaCode}) =>
+      _resolveState(arenaCode).winnerAnnouncement;
 
   bool isAthleteCompleted(AthleteModel a, {String? arenaCode}) {
     return getAthleteScore(a, arenaCode: arenaCode) != null;
@@ -573,6 +668,7 @@ class GelanggangSyncService extends ChangeNotifier {
     try {
       final api = PusakaSeniApiService();
       final records = await api.fetchSyncRecords(targetArena);
+      _updateServerClockOffset(api.lastServerTime);
       if (records.isNotEmpty) {
         applyRemoteSyncRecords(
           targetArena,
@@ -586,6 +682,27 @@ class GelanggangSyncService extends ChangeNotifier {
   }
 
   String _syncKey(String arenaCode, String topic) => 'sync|$arenaCode|$topic';
+
+  Future<void> _runSerializedPush(
+    String key,
+    Future<void> Function() task,
+  ) async {
+    if (_pushInFlightKeys.contains(key)) {
+      // Latest-wins coalescing: keep only the newest payload for this key
+      _pendingPushes[key] = task;
+      return;
+    }
+    _pushInFlightKeys.add(key);
+    Future<void> Function()? currentTask = task;
+    try {
+      while (currentTask != null) {
+        await currentTask();
+        currentTask = _pendingPushes.remove(key);
+      }
+    } finally {
+      _pushInFlightKeys.remove(key);
+    }
+  }
 
   void _pushSyncKey({
     required String arenaCode,
@@ -621,11 +738,11 @@ class GelanggangSyncService extends ChangeNotifier {
       _debouncedPushes[key]?.cancel();
       _debouncedPushes[key] = Timer(debounce, () {
         _debouncedPushes.remove(key);
-        unawaited(send());
+        unawaited(_runSerializedPush(key, send));
       });
     } else {
       _debouncedPushes.remove(key)?.cancel();
-      unawaited(send());
+      unawaited(_runSerializedPush(key, send));
     }
   }
 
@@ -870,29 +987,65 @@ class GelanggangSyncService extends ChangeNotifier {
     final state = _ensureArenaState(targetArena);
     final prefix = 'sync|$targetArena|';
 
-    // Deduplicate: keep only the newest record per sync key (highest `waktu` rev)
+    // Deduplicate: keep only the newest record per sync key
+    // Prefer newest Strapi server updatedAt (clock-skew-free), falling back to `waktu` rev.
     final Map<String, Map<String, dynamic>> latestByKey = {};
     final Map<String, int> revByKey = {};
+    final Map<String, int> serverMsByKey = {};
 
     for (final rec in records) {
       final key = rec['penilai']?.toString() ?? '';
       if (!key.startsWith(prefix)) continue;
 
       final rev = int.tryParse(rec['waktu']?.toString() ?? '') ?? 0;
+      final serverMs = _parseServerUpdatedAtMs(rec);
       final prevRev = revByKey[key] ?? -1;
-      if (rev >= prevRev) {
+      final prevServerMs = serverMsByKey[key] ?? -1;
+      final bool isNewer = (serverMs > 0 && prevServerMs > 0)
+          ? (serverMs > prevServerMs ||
+                (serverMs == prevServerMs && rev >= prevRev))
+          : (rev >= prevRev);
+      if (isNewer) {
         revByKey[key] = rev;
+        serverMsByKey[key] = serverMs;
         latestByKey[key] = rec;
       }
-      final docId = rec['documentId']?.toString();
-      if (docId != null &&
-          docId.isNotEmpty &&
-          !state.remoteDocIds.containsKey(key)) {
-        state.remoteDocIds[key] = docId;
+    }
+
+    // Converge remoteDocIds to the winning newest record for each sync key
+    for (final entry in latestByKey.entries) {
+      final docId = entry.value['documentId']?.toString();
+      if (docId != null && docId.isNotEmpty) {
+        state.remoteDocIds[entry.key] = docId;
       }
     }
 
     if (latestByKey.isEmpty) return;
+
+    bool isLocalPushActive(String key) =>
+        _pushInFlightKeys.contains(key) ||
+        _pendingPushes.containsKey(key) ||
+        _debouncedPushes.containsKey(key);
+
+    bool isRemoteRecordNewer(String key, int rev, int serverMs) {
+      final localRev = state.keyRevisions[key] ?? 0;
+      if (rev > localRev) return true;
+      if (serverMs > 0 && !isLocalPushActive(key)) {
+        final lastServerMs = state.remoteServerUpdatedAtMs[key] ?? 0;
+        if (serverMs > lastServerMs) return true;
+      }
+      return false;
+    }
+
+    void markRemoteApplied(String key, int rev, int serverMs) {
+      final prevRev = state.keyRevisions[key] ?? 0;
+      if (rev > prevRev) {
+        state.keyRevisions[key] = rev;
+      }
+      if (serverMs > (state.remoteServerUpdatedAtMs[key] ?? 0)) {
+        state.remoteServerUpdatedAtMs[key] = serverMs;
+      }
+    }
 
     bool changed = false;
     String emittedAction = 'CLOUD_SYNC_UPDATED';
@@ -901,9 +1054,11 @@ class GelanggangSyncService extends ChangeNotifier {
     final claimsResetKey = _syncKey(targetArena, 'claims_reset');
     if (latestByKey.containsKey(claimsResetKey)) {
       final rev = revByKey[claimsResetKey] ?? 0;
-      if (rev > state.claimsResetRevision) {
+      final serverMs = serverMsByKey[claimsResetKey] ?? 0;
+      if (isRemoteRecordNewer(claimsResetKey, rev, serverMs) &&
+          rev > state.claimsResetRevision) {
         state.claimsResetRevision = rev;
-        state.keyRevisions[claimsResetKey] = rev;
+        markRemoteApplied(claimsResetKey, rev, serverMs);
         state.clearClaimedJudges();
         state._initJuriScores();
         state.juriOngoingSessions.clear();
@@ -918,12 +1073,13 @@ class GelanggangSyncService extends ChangeNotifier {
     if (latestByKey.containsKey(juriConfigKey)) {
       final rec = latestByKey[juriConfigKey]!;
       final rev = revByKey[juriConfigKey] ?? 0;
-      if (rev > appliedJuriConfigRev) {
+      final serverMs = serverMsByKey[juriConfigKey] ?? 0;
+      if (isRemoteRecordNewer(juriConfigKey, rev, serverMs)) {
         final data = _decodeSyncRecordPayload(rec);
         final remoteCount =
             (data?['jc'] as num?)?.toInt() ?? (rec['nilai'] as num?)?.toInt();
         if (remoteCount != null && remoteCount >= 1 && remoteCount <= 10) {
-          state.keyRevisions[juriConfigKey] = rev;
+          markRemoteApplied(juriConfigKey, rev, serverMs);
           appliedJuriConfigRev = rev;
           state.hasDewanJuriCount = true;
           if (state.activeJuriCount != remoteCount) {
@@ -937,14 +1093,14 @@ class GelanggangSyncService extends ChangeNotifier {
 
     // 2. Apply match record FIRST so matchVersion is up to date for juri & penalties
     final matchKey = _syncKey(targetArena, 'match');
+    final int matchServerMs = serverMsByKey[matchKey] ?? 0;
     if (latestByKey.containsKey(matchKey)) {
       final rec = latestByKey[matchKey]!;
       final rev = revByKey[matchKey] ?? 0;
-      final localRev = state.keyRevisions[matchKey] ?? 0;
-      if (rev > localRev) {
+      if (isRemoteRecordNewer(matchKey, rev, matchServerMs)) {
         final data = _decodeSyncRecordPayload(rec);
         if (data != null) {
-          state.keyRevisions[matchKey] = rev;
+          markRemoteApplied(matchKey, rev, matchServerMs);
           final remoteMk = data['mk']?.toString() ?? '';
           final isNewMatch =
               remoteMk.isNotEmpty && remoteMk != state.matchVersion;
@@ -973,6 +1129,9 @@ class GelanggangSyncService extends ChangeNotifier {
               (rec['nilai'] as num?)?.toDouble() ??
               0.0;
 
+          // Update category BEFORE setActiveJuriCount so new slots get the right base score (9.90 vs 9.10)
+          state.category = remoteCategory;
+
           // Respect dedicated Dewan juri_config if it is newer than match
           if (rev >= appliedJuriConfigRev) {
             state.hasDewanJuriCount = true;
@@ -985,7 +1144,6 @@ class GelanggangSyncService extends ChangeNotifier {
           if (isNewMatch) {
             state.matchVersion = remoteMk;
             state.athlete = remoteAthlete;
-            state.category = remoteCategory;
             state.nomorPartai = remotePartai;
             state.pool = remotePool;
             state.isMatchFinalized = remoteFinalized;
@@ -999,7 +1157,6 @@ class GelanggangSyncService extends ChangeNotifier {
               state.matchVersion = remoteMk;
             }
             state.athlete = remoteAthlete;
-            state.category = remoteCategory;
             state.nomorPartai = remotePartai;
             state.pool = remotePool;
             state.isMatchFinalized = remoteFinalized;
@@ -1022,11 +1179,11 @@ class GelanggangSyncService extends ChangeNotifier {
     if (latestByKey.containsKey(timerKey)) {
       final rec = latestByKey[timerKey]!;
       final rev = revByKey[timerKey] ?? 0;
-      final localRev = state.keyRevisions[timerKey] ?? 0;
-      if (rev > localRev) {
+      final serverMs = serverMsByKey[timerKey] ?? 0;
+      if (isRemoteRecordNewer(timerKey, rev, serverMs)) {
         final data = _decodeSyncRecordPayload(rec);
         if (data != null) {
-          state.keyRevisions[timerKey] = rev;
+          markRemoteApplied(timerKey, rev, serverMs);
           final remoteDev = data['dev']?.toString() ?? '';
           if (remoteDev.isNotEmpty && remoteDev != _deviceId) {
             state.isTimerAuthority = false;
@@ -1083,13 +1240,13 @@ class GelanggangSyncService extends ChangeNotifier {
     if (latestByKey.containsKey(penaltiesKey)) {
       final rec = latestByKey[penaltiesKey]!;
       final rev = revByKey[penaltiesKey] ?? 0;
-      final localRev = state.keyRevisions[penaltiesKey] ?? 0;
-      if (rev > localRev) {
+      final serverMs = serverMsByKey[penaltiesKey] ?? 0;
+      if (isRemoteRecordNewer(penaltiesKey, rev, serverMs)) {
         final data = _decodeSyncRecordPayload(rec);
         if (data != null) {
           final remoteMk = data['mk']?.toString() ?? '';
           if (state.matchVersion.isEmpty || remoteMk == state.matchVersion) {
-            state.keyRevisions[penaltiesKey] = rev;
+            markRemoteApplied(penaltiesKey, rev, serverMs);
             state.penalties.clear();
             final rawItems = data['p'];
             double decodedSum = 0.0;
@@ -1140,13 +1297,13 @@ class GelanggangSyncService extends ChangeNotifier {
 
       final rec = entry.value;
       final rev = revByKey[key] ?? 0;
-      final localRev = state.keyRevisions[key] ?? 0;
-      if (rev <= localRev) continue;
+      final serverMs = serverMsByKey[key] ?? 0;
+      if (!isRemoteRecordNewer(key, rev, serverMs)) continue;
 
       final data = _decodeSyncRecordPayload(rec);
       if (data == null) continue;
 
-      state.keyRevisions[key] = rev;
+      markRemoteApplied(key, rev, serverMs);
 
       // Apply judge device claim (if newer than claimsResetRevision)
       if (rev > state.claimsResetRevision) {
@@ -1169,13 +1326,19 @@ class GelanggangSyncService extends ChangeNotifier {
         changed = true;
       }
 
-      // Apply judge status/score ONLY if it belongs to the active match
+      // Apply judge status/score if it belongs to the active match
+      // (also tolerate empty remoteMk if the judge acted after the match started).
       final remoteMk = data['mk']?.toString() ?? '';
-      if (state.matchVersion.isEmpty || remoteMk == state.matchVersion) {
+      final bool matchesActiveMatch =
+          state.matchVersion.isEmpty ||
+          remoteMk == state.matchVersion ||
+          (remoteMk.isEmpty && matchServerMs > 0 && serverMs >= matchServerMs);
+      if (matchesActiveMatch) {
         final remoteStatus = data['st']?.toString() ?? 'not_ready';
         final remoteSub = data['sub'] == 1 || data['sub'] == true;
-        final remoteScore =
+        final rawScore =
             (rec['nilai'] as num?)?.toDouble() ?? state.defaultBaseScore;
+        final remoteScore = (rawScore * 100.0).round() / 100.0;
         final remoteKebenaran = (data['kb'] as num?)?.toDouble() ?? remoteScore;
         final remoteKemantapan = (data['km'] as num?)?.toDouble();
         final remoteCurrentJurus = (data['cj'] as num?)?.toInt();
@@ -1194,6 +1357,100 @@ class GelanggangSyncService extends ChangeNotifier {
           'submitted': remoteSub,
         };
         changed = true;
+      }
+    }
+
+    // 6. Apply winner slots (`winner|1..4`) and `winner_meta` for Audience Monitor
+    final winnerPrefix = '${prefix}winner|';
+    bool winnerSlotUpdated = false;
+    for (final entry in latestByKey.entries) {
+      final key = entry.key;
+      if (!key.startsWith(winnerPrefix)) continue;
+
+      final rankNum = int.tryParse(key.substring(winnerPrefix.length));
+      if (rankNum == null || rankNum < 1 || rankNum > 4) continue;
+
+      final rec = entry.value;
+      final rev = revByKey[key] ?? 0;
+      final localRev = state.keyRevisions[key] ?? 0;
+      if (rev <= localRev) continue;
+
+      final data = _decodeSyncRecordPayload(rec);
+      if (data == null) continue;
+
+      state.keyRevisions[key] = rev;
+      final name = data['n']?.toString().trim() ?? '';
+      if (name.isEmpty) {
+        state.syncedWinnerSlots.remove(rankNum);
+      } else {
+        final rawJs = data['js'];
+        final parsedJs = rawJs is List
+            ? rawJs.whereType<num>().map((v) => v.toDouble()).toList()
+            : const <double>[];
+        final rawTime = data['t']?.toString().trim();
+        final resolvedStdDev = parsedJs.length >= 2
+            ? FinalizedScoreDetail.computeStdDev(parsedJs)
+            : (data['sd'] as num?)?.toDouble();
+        state.syncedWinnerSlots[rankNum] = WinnerEntry(
+          rankOrder: (data['r'] as num?)?.toInt() ?? rankNum,
+          rankLabel: data['rl']?.toString().trim().isNotEmpty == true
+              ? data['rl'].toString().trim()
+              : (rankNum >= 3 ? 'JUARA 3 BERSAMA' : 'JUARA $rankNum'),
+          athleteName: name,
+          kontingen: data['k']?.toString().trim() ?? '-',
+          score:
+              (data['s'] as num?)?.toDouble() ??
+              (rec['nilai'] as num?)?.toDouble() ??
+              0.0,
+          stdDev: resolvedStdDev,
+          juriScores: parsedJs,
+          performanceTime: (rawTime != null && rawTime.isNotEmpty)
+              ? rawTime
+              : null,
+        );
+      }
+      winnerSlotUpdated = true;
+    }
+
+    final winnerMetaKey = _syncKey(targetArena, 'winner_meta');
+    if (latestByKey.containsKey(winnerMetaKey)) {
+      final rec = latestByKey[winnerMetaKey]!;
+      final rev = revByKey[winnerMetaKey] ?? 0;
+      final localRev = state.keyRevisions[winnerMetaKey] ?? 0;
+      if (rev > localRev || winnerSlotUpdated) {
+        final data = _decodeSyncRecordPayload(rec);
+        if (data != null) {
+          if (rev > localRev) {
+            state.keyRevisions[winnerMetaKey] = rev;
+          }
+          final visible = data['v'] == 1 || data['v'] == true;
+          if (!visible) {
+            if (state.winnerAnnouncement != null) {
+              state.winnerAnnouncement = null;
+              emittedAction = 'WINNERS_CLEARED';
+              changed = true;
+            }
+          } else {
+            final count = (data['cnt'] as num?)?.toInt() ?? 4;
+            final winners = <WinnerEntry>[];
+            for (int r = 1; r <= count && r <= 4; r++) {
+              final slot = state.syncedWinnerSlots[r];
+              if (slot != null) winners.add(slot);
+            }
+            if (winners.isNotEmpty) {
+              state.winnerAnnouncement = PoolWinnerAnnouncement(
+                poolName: data['pl']?.toString() ?? state.pool,
+                categoryTitle: data['c']?.toString() ?? state.category.title,
+                winners: winners,
+                isVisible: true,
+              );
+              if (emittedAction != 'ATHLETE_SELECTED') {
+                emittedAction = 'WINNERS_ANNOUNCED';
+              }
+              changed = true;
+            }
+          }
+        }
       }
     }
 
@@ -1224,24 +1481,62 @@ class GelanggangSyncService extends ChangeNotifier {
 
   void _recordFinalizedAthlete(
     GelanggangArenaState state,
-    double officialScore,
-  ) {
+    double officialScore, {
+    double? stdDev,
+    List<double> juriScores = const [],
+    String? performanceTime,
+  }) {
     final doc = state.athlete.documentId.trim();
     final id = state.athlete.id.trim();
-    if (doc.isNotEmpty) {
-      state.finalizedAthletes['doc:$doc'] = officialScore;
-      if (id.isNotEmpty) {
-        state.finalizedAthletes['id:$id'] = officialScore;
-      }
-      return;
-    }
-    if (id.isNotEmpty) {
-      state.finalizedAthletes['id:$id'] = officialScore;
-      return;
-    }
     final fallbackKey = athleteIdentityKey(state.athlete);
-    if (fallbackKey.isNotEmpty) {
-      state.finalizedAthletes[fallbackKey] = officialScore;
+
+    final List<String> keys = [];
+    if (doc.isNotEmpty) {
+      keys.add('doc:$doc');
+      if (id.isNotEmpty) keys.add('id:$id');
+    } else if (id.isNotEmpty) {
+      keys.add('id:$id');
+    } else if (fallbackKey.isNotEmpty) {
+      keys.add(fallbackKey);
+    }
+    if (keys.isEmpty) return;
+
+    // Never wipe previously recorded juriScores / stdDev when remote `match`
+    // sync arrives with `fin: 1` (which only carries summary score).
+    FinalizedScoreDetail? existing;
+    for (final k in keys) {
+      if (state.finalizedDetails.containsKey(k)) {
+        existing = state.finalizedDetails[k];
+        break;
+      }
+    }
+
+    final List<double> effectiveJuriScores = juriScores.isNotEmpty
+        ? juriScores
+        : (existing != null && existing.juriScores.isNotEmpty
+              ? existing.juriScores
+              : state._activeJuriScoreValues());
+    final double? effectiveStdDev = effectiveJuriScores.length >= 2
+        ? FinalizedScoreDetail.computeStdDev(effectiveJuriScores)
+        : (stdDev ?? existing?.stdDev);
+    final String? effectiveTime =
+        (performanceTime != null && performanceTime.isNotEmpty)
+        ? performanceTime
+        : existing?.performanceTime;
+
+    final detail = FinalizedScoreDetail(
+      score: officialScore,
+      stdDev: effectiveStdDev,
+      juriScores: effectiveJuriScores,
+      performanceTime: effectiveTime,
+    );
+
+    for (final k in keys) {
+      state.finalizedAthletes[k] = officialScore;
+      state.finalizedDetails[k] = detail;
+      if (effectiveStdDev != null) {
+        state.finalizedStdDevs[k] = effectiveStdDev;
+      }
     }
   }
 
@@ -1353,9 +1648,42 @@ class GelanggangSyncService extends ChangeNotifier {
     state.officialFinalScore = existingScore ?? 0.0;
     state.penalties.clear();
 
-    // Reset juri scores and ongoing sessions ONLY for this arena
+    // Reset juri scores and ongoing sessions ONLY for this arena.
+    // If selecting an already-finalized athlete, restore recorded per-judge scores
+    // so Dewan & Monitor immediately reflect their true scores and Standard Deviation.
     state._initJuriScores();
+    final existingDetail = getAthleteScoreDetail(
+      athlete,
+      arenaCode: targetArena,
+    );
+    if (state.isMatchFinalized &&
+        existingDetail != null &&
+        existingDetail.juriScores.isNotEmpty) {
+      for (int i = 0; i < existingDetail.juriScores.length; i++) {
+        final jNum = i + 1;
+        if (jNum > state.activeJuriCount) break;
+        final s = (existingDetail.juriScores[i] * 100.0).round() / 100.0;
+        state.juriScores[jNum] = {
+          ...state._defaultJuriEntry(),
+          'score': s,
+          'kebenaran': s,
+          'isReady': true,
+          'status': 'submitted',
+          'submitted': true,
+        };
+      }
+    }
     state.juriOngoingSessions.clear();
+    if (state.winnerAnnouncement != null) {
+      state.winnerAnnouncement = null;
+      _pushSyncKey(
+        arenaCode: targetArena,
+        topic: 'winner_meta',
+        nilai: 0,
+        label: 'Tutup Pengumuman Pemenang (Partai Baru)',
+        payload: {'v': 0, 'pl': '', 'c': '', 'cnt': 0, 'dev': _deviceId},
+      );
+    }
 
     // Push master match, timer reset, and cleared penalties to cloud for all devices
     _pushMatchState(targetArena);
@@ -1406,6 +1734,18 @@ class GelanggangSyncService extends ChangeNotifier {
     final state = _ensureArenaState(targetArena);
     final dev = state.claimedJuriDevices[juriNumber];
     return dev != null && dev.isNotEmpty;
+  }
+
+  /// Lepaskan klaim perangkat ini sendiri saat Juri keluar kembali ke Portal
+  /// (tanpa menghapus nilai yang sudah tersimpan), agar slot bisa dipakai lagi.
+  void releaseOwnJuriClaim(int juriNumber, {String? arenaCode}) {
+    final targetArena = normalizeArenaCode(arenaCode ?? _activeArenaCode);
+    final state = _ensureArenaState(targetArena);
+    if (state.claimedJuriDevices[juriNumber] == _deviceId) {
+      state.claimedJuriDevices.remove(juriNumber);
+      _pushJuriState(targetArena, juriNumber, overrideDeviceId: '');
+      _emitSync('JURI_CLAIM_RELEASED', targetArena);
+    }
   }
 
   /// Reset / buka kunci 1 slot juri tertentu oleh Dewan agar perangkat baru bisa masuk
@@ -1503,6 +1843,8 @@ class GelanggangSyncService extends ChangeNotifier {
   void juriStartScoring({
     required int juriNumber,
     double? currentScore,
+    double? kebenaran,
+    double? kemantapan,
     int? currentJurus,
     int? totalJurus,
     String? jurusLabel,
@@ -1512,9 +1854,18 @@ class GelanggangSyncService extends ChangeNotifier {
     final state = _ensureArenaState(targetArena);
     final current = state.juriScores[juriNumber] ?? {};
     if (current['submitted'] == true) return;
+    final rawScore =
+        currentScore ??
+        (current['score'] as num?)?.toDouble() ??
+        state.defaultBaseScore;
+    final normalizedScore = (rawScore * 100.0).round() / 100.0;
     state.juriScores[juriNumber] = {
       ...current,
-      'score': currentScore ?? current['score'] ?? state.defaultBaseScore,
+      'score': normalizedScore,
+      'kebenaran': kebenaran != null
+          ? (kebenaran * 100.0).round() / 100.0
+          : (current['kebenaran'] ?? normalizedScore),
+      'kemantapan': kemantapan ?? current['kemantapan'],
       'currentJurus': currentJurus ?? current['currentJurus'],
       'totalJurus': totalJurus ?? current['totalJurus'],
       'jurusLabel': jurusLabel ?? current['jurusLabel'],
@@ -1543,10 +1894,16 @@ class GelanggangSyncService extends ChangeNotifier {
     final targetArena = normalizeArenaCode(arenaCode ?? _activeArenaCode);
     final state = _ensureArenaState(targetArena);
     final current = state.juriScores[juriNumber] ?? {};
+    final normalizedScore = (score * 100.0).round() / 100.0;
+    final normalizedKebenaran =
+        ((kebenaran ?? normalizedScore) * 100.0).round() / 100.0;
+    final normalizedKemantapan = kemantapan != null
+        ? (kemantapan * 100.0).round() / 100.0
+        : null;
     state.juriScores[juriNumber] = {
-      'score': score,
-      'kebenaran': kebenaran ?? score,
-      'kemantapan': kemantapan,
+      'score': normalizedScore,
+      'kebenaran': normalizedKebenaran,
+      'kemantapan': normalizedKemantapan,
       'currentJurus': currentJurus ?? current['currentJurus'],
       'totalJurus': totalJurus ?? current['totalJurus'],
       'jurusLabel': jurusLabel ?? current['jurusLabel'],
@@ -1725,38 +2082,136 @@ class GelanggangSyncService extends ChangeNotifier {
   }
 
   /// 9. Dewan mengesahkan nilai partai secara resmi
-  void dewanFinalizeMatch(double officialScore, {String? arenaCode}) {
+  Future<void> dewanFinalizeMatch(
+    double officialScore, {
+    String? arenaCode,
+  }) async {
     final targetArena = normalizeArenaCode(arenaCode ?? _activeArenaCode);
     final state = _ensureArenaState(targetArena);
+    final double normalizedOfficialScore = double.parse(
+      officialScore.toStringAsFixed(4),
+    );
     state.isMatchFinalized = true;
-    state.officialFinalScore = officialScore;
-    _recordFinalizedAthlete(state, officialScore);
+    state.officialFinalScore = normalizedOfficialScore;
+    final juriScoreList = <double>[];
+    for (int i = 1; i <= state.activeJuriCount; i++) {
+      final s =
+          (state.juriScores[i]?['score'] as num?)?.toDouble() ??
+          state.defaultBaseScore;
+      juriScoreList.add((s * 100.0).round() / 100.0);
+    }
+    final stdDev = FinalizedScoreDetail.computeStdDev(juriScoreList);
+    final int elapsed = math.max(
+      0,
+      state.targetDurationSeconds - state.timerRemainingSeconds,
+    );
+    final String akurasiWaktu =
+        '${(elapsed ~/ 60).toString().padLeft(2, '0')}:${(elapsed % 60).toString().padLeft(2, '0')}';
+    _recordFinalizedAthlete(
+      state,
+      normalizedOfficialScore,
+      stdDev: stdDev,
+      juriScores: juriScoreList,
+      performanceTime: akurasiWaktu,
+    );
     _pushMatchState(targetArena);
+    _emitSync('MATCH_FINALIZED', targetArena);
     if (cloudSyncEnabled && state.athlete.documentId.isNotEmpty) {
       final nilaiJuriMap = <String, double>{};
-      for (int i = 1; i <= state.activeJuriCount; i++) {
-        final s =
-            (state.juriScores[i]?['score'] as num?)?.toDouble() ??
-            state.defaultBaseScore;
-        nilaiJuriMap['juri $i'] = double.parse(s.toStringAsFixed(2));
+      for (int i = 0; i < juriScoreList.length; i++) {
+        nilaiJuriMap['juri ${i + 1}'] = juriScoreList[i];
       }
-      final int elapsed = math.max(
-        0,
-        state.targetDurationSeconds - state.timerRemainingSeconds,
-      );
-      final String akurasiWaktu =
-          '${(elapsed ~/ 60).toString().padLeft(2, '0')}:${(elapsed % 60).toString().padLeft(2, '0')}';
-      unawaited(
-        PusakaSeniApiService().postScoreAkhir(
-          athleteDocId: state.athlete.documentId,
-          poolDocId: state.athlete.poolDocId,
-          nilaiJuri: nilaiJuriMap,
-          standarDeviasi: state.calculateStandardDeviation(),
-          akumulasi: officialScore,
-          akurasiWaktu: akurasiWaktu,
-        ),
+      await PusakaSeniApiService().postScoreAkhir(
+        athleteDocId: state.athlete.documentId,
+        poolDocId: state.athlete.poolDocId,
+        nilaiJuri: nilaiJuriMap,
+        standarDeviasi: stdDev,
+        akumulasi: normalizedOfficialScore,
+        akurasiWaktu: akurasiWaktu,
       );
     }
-    _emitSync('MATCH_FINALIZED', targetArena);
+  }
+
+  /// 10. Dewan mengumumkan pemenang (Juara 1, Juara 2, Juara 3 Bersama) ke Monitor Audiens
+  void dewanPublishWinners({
+    required String poolName,
+    required String categoryTitle,
+    required List<WinnerEntry> winners,
+    String? arenaCode,
+  }) {
+    final targetArena = normalizeArenaCode(arenaCode ?? _activeArenaCode);
+    final state = _ensureArenaState(targetArena);
+    final limited = winners.take(4).toList();
+    state.syncedWinnerSlots.clear();
+    for (int i = 0; i < limited.length; i++) {
+      final w = limited[i];
+      final slotIdx = i + 1;
+      state.syncedWinnerSlots[slotIdx] = w;
+      final compactScores = w.juriScores
+          .map((v) => double.parse(v.toStringAsFixed(2)))
+          .toList();
+      final effectiveSd = w.effectiveStdDev;
+      Map<String, dynamic> buildWinnerPayload({
+        required int nameLimit,
+        required int kontingenLimit,
+      }) => <String, dynamic>{
+        'r': w.rankOrder,
+        'rl': _truncate(w.rankLabel, 16),
+        'n': _truncate(w.athleteName, nameLimit),
+        'k': _truncate(w.kontingen, kontingenLimit),
+        's': double.parse(w.score.toStringAsFixed(4)),
+        'sd': double.parse(effectiveSd.toStringAsFixed(9)),
+        if (w.performanceTime != null && w.performanceTime!.isNotEmpty)
+          't': _truncate(w.performanceTime!, 8),
+        if (compactScores.isNotEmpty) 'js': compactScores,
+        'dev': _deviceId,
+      };
+      var payloadMap = buildWinnerPayload(nameLimit: 34, kontingenLimit: 22);
+      if (jsonEncode(payloadMap).length > 250) {
+        payloadMap = buildWinnerPayload(nameLimit: 22, kontingenLimit: 14);
+      }
+      _pushSyncKey(
+        arenaCode: targetArena,
+        topic: 'winner|$slotIdx',
+        nilai: w.score,
+        label: '${w.rankLabel} - ${w.athleteName} (${w.kontingen})',
+        payload: payloadMap,
+      );
+    }
+    state.winnerAnnouncement = PoolWinnerAnnouncement(
+      poolName: poolName,
+      categoryTitle: categoryTitle,
+      winners: limited,
+      isVisible: true,
+    );
+    _pushSyncKey(
+      arenaCode: targetArena,
+      topic: 'winner_meta',
+      nilai: limited.length.toDouble(),
+      label: 'Pengumuman Pemenang - $poolName ($categoryTitle)',
+      payload: {
+        'v': 1,
+        'pl': _truncate(poolName, 48),
+        'c': _truncate(categoryTitle, 32),
+        'cnt': limited.length,
+        'dev': _deviceId,
+      },
+    );
+    _emitSync('WINNERS_ANNOUNCED', targetArena);
+  }
+
+  /// 11. Dewan menutup layar pengumuman pemenang di Monitor Audiens
+  void dewanClearWinners({String? arenaCode}) {
+    final targetArena = normalizeArenaCode(arenaCode ?? _activeArenaCode);
+    final state = _ensureArenaState(targetArena);
+    state.winnerAnnouncement = null;
+    _pushSyncKey(
+      arenaCode: targetArena,
+      topic: 'winner_meta',
+      nilai: 0,
+      label: 'Pengumuman Pemenang Ditutup (Dewan)',
+      payload: {'v': 0, 'pl': '', 'c': '', 'cnt': 0, 'dev': _deviceId},
+    );
+    _emitSync('WINNERS_CLEARED', targetArena);
   }
 }

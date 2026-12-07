@@ -7,6 +7,8 @@ import '../../services/gelanggang_sync_service.dart';
 import '../../services/pusaka_seni_api_service.dart';
 import '../../theme/app_theme.dart';
 import '../scoring/components/modals/athlete_selector_dialog.dart';
+import '../scoring/components/modals/exit_confirm_dialog.dart';
+import 'components/pool_winner_dialog.dart';
 
 class JuriScoreState {
   final int juriNumber;
@@ -126,10 +128,11 @@ class _DewanPanelViewState extends State<DewanPanelView> {
   }
 
   static const List<Map<String, dynamic>> availablePenaltiesBaku = [
-    {'label': 'Waktu Lewat / Kurang', 'value': 0.50},
-    {'label': 'Keluar Batas Gelanggang', 'value': 0.50},
-    {'label': 'Senjata Jatuh / Patah', 'value': 0.50},
-    {'label': 'Pelanggaran Pakaian', 'value': 0.50},
+    {'label': 'Melebihi Toleransi Waktu', 'value': 0.50},
+    {'label': 'Keluar Gelanggang (10m x 10m)', 'value': 0.50},
+    {'label': 'Senjata Jatuh Menyentuh Lantai', 'value': 0.50},
+    {'label': 'Pakaian Tidak Sesuai Aturan', 'value': 0.50},
+    {'label': 'Menahan Gerakan > 5 Detik', 'value': 0.50},
   ];
 
   static const List<Map<String, dynamic>> availablePenaltiesGanda = [
@@ -219,12 +222,12 @@ class _DewanPanelViewState extends State<DewanPanelView> {
     final state = sync.getArenaState(_arenaCode);
     if (!state.isVerified) return;
     try {
-      // Hydrate official finalized scores from backend so completed participants
-      // keep their exact `SELESAI` status without auto-starting unplayed matches.
-      final serverScores = await PusakaSeniApiService()
-          .fetchFinalizedScoresByPeserta();
-      if (mounted && serverScores.isNotEmpty) {
-        sync.hydrateFinalizedScores(serverScores, arenaCode: _arenaCode);
+      // Hydrate official finalized score details (including per-judge scores & stdDev)
+      // from backend so completed participants keep exact status and precision.
+      final serverDetails = await PusakaSeniApiService()
+          .fetchFinalizedScoreDetailsByPeserta();
+      if (mounted && serverDetails.isNotEmpty) {
+        sync.hydrateFinalizedScoreDetails(serverDetails, arenaCode: _arenaCode);
       }
     } catch (_) {}
   }
@@ -352,14 +355,14 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 7,
+                              horizontal: 13,
+                              vertical: 9,
                             ),
                             decoration: BoxDecoration(
                               color: isClaimed
                                   ? AppColors.amberSoft
                                   : AppColors.surfaceSoft,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(11),
                               border: Border.all(
                                 color: isClaimed
                                     ? AppColors.amberBorder
@@ -373,16 +376,16 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                                   isClaimed
                                       ? Icons.lock_open_rounded
                                       : Icons.restart_alt_rounded,
-                                  size: 13,
+                                  size: 15,
                                   color: isClaimed
                                       ? AppColors.amber
                                       : AppColors.textMuted,
                                 ),
-                                const SizedBox(width: 4),
+                                const SizedBox(width: 5),
                                 Text(
                                   'Juri $jNum',
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w800,
                                     color: isClaimed
                                         ? AppColors.amberText
@@ -411,18 +414,18 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
                       label: const Text(
                         'Reset Semua Slot Juri',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -509,10 +512,16 @@ class _DewanPanelViewState extends State<DewanPanelView> {
     }
   }
 
-  double _calculateAverageJuri() {
+  double _calculateMedianJuri() {
     if (_juriScores.isEmpty) return 0.0;
-    final double sum = _juriScores.fold(0.0, (acc, j) => acc + j.score);
-    return sum / _juriScores.length;
+    final sorted =
+        _juriScores.map((j) => (j.score * 100.0).round() / 100.0).toList()
+          ..sort();
+    final int n = sorted.length;
+    if (n % 2 == 1) {
+      return sorted[n ~/ 2];
+    }
+    return (sorted[(n ~/ 2) - 1] + sorted[n ~/ 2]) / 2.0;
   }
 
   double _calculateTotalPenalties() {
@@ -520,15 +529,82 @@ class _DewanPanelViewState extends State<DewanPanelView> {
   }
 
   double _calculateOfficialFinalScore() {
-    final double avg = _calculateAverageJuri();
+    final double median = _calculateMedianJuri();
     final double penalties = _calculateTotalPenalties();
-    return (avg - penalties).clamp(0.0, 99.0);
+    return (median - penalties).clamp(0.0, 99.0);
+  }
+
+  Future<void> _openPoolWinnerDialog() async {
+    final published = await showDialog<bool>(
+      context: context,
+      builder: (_) => PoolWinnerDialog(
+        arenaCode: _arenaCode,
+        activeAthlete: _athlete,
+        activeCategory: _category,
+      ),
+    );
+    if (published == true && mounted) {
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pengumuman pemenang ditampilkan di Monitor Audiens.'),
+          backgroundColor: AppColors.emerald,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _checkPoolCompletedAndPromptWinners() async {
+    final sync = GelanggangSyncService.instance;
+    final state = sync.getArenaState(_arenaCode);
+    if (!state.isVerified) return;
+    try {
+      final api = PusakaSeniApiService();
+      final pesertas = await api.fetchPesertas(
+        eventId: state.lockedEventId,
+        eventDocId: state.lockedEventDocId,
+        gelanggangDocId: state.lockedGelanggangDocId,
+        rawArenaCode: state.lockedRawArenaCode,
+        fallbackToSample: false,
+      );
+      if (pesertas.isEmpty || !mounted) return;
+      if (sync.cloudSyncEnabled) {
+        final details = await api.fetchFinalizedScoreDetailsByPeserta();
+        if (details.isNotEmpty) {
+          sync.hydrateFinalizedScoreDetails(details, arenaCode: _arenaCode);
+        }
+      }
+
+      // Filter participants belonging to the same pool as the finalized athlete
+      final targetPoolDoc = _athlete.poolDocId?.trim() ?? '';
+      final targetPoolName = _athlete.pool.trim().toLowerCase();
+      final targetCat = SeniCategory.fromString(_athlete.category);
+      final poolAthletes = pesertas.where((a) {
+        final aPoolDoc = a.poolDocId?.trim() ?? '';
+        if (targetPoolDoc.isNotEmpty && aPoolDoc.isNotEmpty) {
+          return aPoolDoc == targetPoolDoc;
+        }
+        return a.pool.trim().toLowerCase() == targetPoolName &&
+            SeniCategory.fromString(a.category) == targetCat;
+      }).toList();
+
+      if (poolAthletes.isEmpty || !mounted) return;
+      final allDone = poolAthletes.every(
+        (a) => sync.isAthleteCompleted(a, arenaCode: _arenaCode),
+      );
+      if (allDone && mounted) {
+        await _openPoolWinnerDialog();
+      }
+    } catch (_) {}
   }
 
   void _showFinalizeConfirmation() {
-    final double avg = _calculateAverageJuri();
+    final double median = _calculateMedianJuri();
     final double pen = _calculateTotalPenalties();
     final double finalScore = _calculateOfficialFinalScore();
+    final double stdDev = GelanggangSyncService.instance
+        .calculateStandardDeviation(arenaCode: _arenaCode);
 
     showDialog(
       context: context,
@@ -568,19 +644,25 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                 child: Column(
                   children: [
                     _buildSummaryRow(
-                      'Rata-rata Skor Juri:',
-                      avg.toStringAsFixed(4),
+                      'Nilai Median Juri:',
+                      median.toStringAsFixed(3),
                     ),
                     const SizedBox(height: 6),
                     _buildSummaryRow(
-                      'Hukuman Dewan:',
+                      'Total Hukuman Dewan:',
                       '-${pen.toStringAsFixed(2)}',
                       color: AppColors.primary,
                     ),
+                    const SizedBox(height: 6),
+                    _buildSummaryRow(
+                      'Standar Deviasi:',
+                      stdDev.toStringAsFixed(9),
+                      color: AppColors.skyText,
+                    ),
                     Divider(color: AppColors.border, height: 16),
                     _buildSummaryRow(
-                      'Nilai Akhir Resmi:',
-                      finalScore.toStringAsFixed(4),
+                      'Nilai Final Resmi:',
+                      finalScore.toStringAsFixed(3),
                       color: AppColors.emerald,
                       isBold: true,
                     ),
@@ -603,7 +685,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
               Navigator.of(ctx).pop();
               setState(() => _isSubmitting = true);
 
-              GelanggangSyncService.instance.dewanFinalizeMatch(
+              await GelanggangSyncService.instance.dewanFinalizeMatch(
                 finalScore,
                 arenaCode: _arenaCode,
               );
@@ -632,17 +714,22 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                     backgroundColor: AppColors.emerald,
                   ),
                 );
+                await _checkPoolCompletedAndPromptWinners();
               }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
               elevation: 0,
             ),
-            child: const Text('Ya, Sahkan Nilai'),
+            child: const Text(
+              'Ya, Sahkan Nilai',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),
@@ -678,7 +765,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
 
   @override
   Widget build(BuildContext context) {
-    final double avg = _calculateAverageJuri();
+    final double median = _calculateMedianJuri();
     final double penaltiesTotal = _calculateTotalPenalties();
     final double officialScore = _calculateOfficialFinalScore();
     final penaltyList = _category.isBaku
@@ -715,7 +802,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                             children: [
                               Expanded(
                                 flex: 5,
-                                child: _buildJuriMonitoringCard(avg),
+                                child: _buildJuriMonitoringCard(median),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -736,7 +823,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                           child: Column(
                             children: [
                               _buildJuriMonitoringCard(
-                                avg,
+                                median,
                                 isScrollable: false,
                               ),
                               const SizedBox(height: 12),
@@ -761,7 +848,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
     );
   }
 
-  Widget _buildJuriMonitoringCard(double avg, {bool isScrollable = true}) {
+  Widget _buildJuriMonitoringCard(double median, {bool isScrollable = true}) {
     final sync = GelanggangSyncService.instance;
     final int currentCount = sync.getArenaState(_arenaCode).activeJuriCount;
 
@@ -899,8 +986,8 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                     ),
                     child: Text(
                       isVeryCompact
-                          ? avg.toStringAsFixed(2)
-                          : 'Rata-rata: ${avg.toStringAsFixed(2)}',
+                          ? 'Med ${median.toStringAsFixed(3)}'
+                          : 'Median: ${median.toStringAsFixed(3)}',
                       style: TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.bold,
@@ -908,6 +995,34 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                         color: AppColors.skyText,
                       ),
                     ),
+                  ),
+                  Builder(
+                    builder: (context) {
+                      final liveStdDev = GelanggangSyncService.instance
+                          .calculateStandardDeviation(arenaCode: _arenaCode);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.purpleSoft,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.purpleBorder),
+                        ),
+                        child: Text(
+                          isVeryCompact
+                              ? 'SD ${liveStdDev.toStringAsFixed(6)}'
+                              : 'Deviasi: ${liveStdDev.toStringAsFixed(9)}',
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'monospace',
+                            color: AppColors.purple,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ],
               );
@@ -952,18 +1067,18 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                                 arenaCode: _arenaCode,
                               );
                             },
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(9),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 150),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
+                                horizontal: 12,
+                                vertical: 7,
                               ),
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? AppColors.primary
                                     : AppColors.surface,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(9),
                                 border: Border.all(
                                   color: isSelected
                                       ? AppColors.primary
@@ -973,7 +1088,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                               child: Text(
                                 '$count Juri',
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 11.5,
                                   fontWeight: isSelected
                                       ? FontWeight.bold
                                       : FontWeight.w600,
@@ -995,12 +1110,12 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                   tooltip: 'Restart Slot Juri',
                   icon: const Icon(
                     Icons.restart_alt_rounded,
-                    size: 16,
+                    size: 19,
                     color: AppColors.amber,
                   ),
                   constraints: const BoxConstraints(
-                    minWidth: 28,
-                    minHeight: 28,
+                    minWidth: 34,
+                    minHeight: 34,
                   ),
                   padding: EdgeInsets.zero,
                   style: IconButton.styleFrom(
@@ -1009,7 +1124,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                     visualDensity: VisualDensity.compact,
                     side: BorderSide(color: AppColors.amberBorder),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(9),
                     ),
                   ),
                 ),
@@ -1054,11 +1169,11 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                             ? 'Hentikan/jeda timer terlebih dahulu untuk mengubah durasi'
                             : 'Pilih kategori durasi waktu (tersinkron otomatis ke Time Keeper & Juri)',
                         child: Container(
-                          height: 30,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(9),
                             border: Border.all(
                               color: isTimerRunning
                                   ? AppColors.border
@@ -1073,13 +1188,13 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                               dropdownColor: AppColors.surface,
                               icon: Icon(
                                 Icons.keyboard_arrow_down_rounded,
-                                size: 18,
+                                size: 20,
                                 color: isTimerRunning
                                     ? AppColors.textMuted
                                     : AppColors.teal,
                               ),
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 color: isTimerRunning
                                     ? AppColors.textMuted
@@ -1472,34 +1587,34 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 6,
+                      horizontal: 12,
+                      vertical: 9,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(11),
                       border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 160),
+                          constraints: const BoxConstraints(maxWidth: 180),
                           child: Text(
                             p['label'] as String,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
+                            horizontal: 6,
+                            vertical: 2,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.primarySoft,
@@ -1508,7 +1623,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                           child: Text(
                             '-${(p['value'] as double).toStringAsFixed(2)}',
                             style: const TextStyle(
-                              fontSize: 9.5,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w800,
                               color: AppColors.primary,
                             ),
@@ -1549,18 +1664,18 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                   : _showFinalizeConfirmation,
               icon: Icon(
                 _isFinalized ? Icons.verified_rounded : Icons.gavel_rounded,
-                size: 16,
+                size: 19,
               ),
               label: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
                   _isFinalized
-                      ? 'Partai Selesai & Disahkan (${officialScore.toStringAsFixed(4)})'
+                      ? 'Partai Selesai & Disahkan (${officialScore.toStringAsFixed(3)})'
                       : _isSubmitting
                       ? 'Menyimpan ke Server...'
-                      : 'Sahkan Nilai Partai (${officialScore.toStringAsFixed(4)})',
+                      : 'Sahkan Nilai Partai (${officialScore.toStringAsFixed(3)})',
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -1570,13 +1685,115 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                     ? AppColors.emerald
                     : AppColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 11),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(13),
                 ),
                 elevation: 0,
               ),
             ),
+          ),
+          const SizedBox(height: 8),
+
+          Builder(
+            builder: (context) {
+              final activeAnnouncement = GelanggangSyncService.instance
+                  .getWinnerAnnouncement(arenaCode: _arenaCode);
+              final bool isShowingWinners =
+                  activeAnnouncement != null && activeAnnouncement.isVisible;
+
+              if (isShowingWinners) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _openPoolWinnerDialog,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.emeraldText,
+                          backgroundColor: AppColors.emeraldSoft,
+                          side: BorderSide(color: AppColors.emeraldBorder),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                        ),
+                        child: const Text(
+                          'Ubah Pemenang',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () {
+                          GelanggangSyncService.instance.dewanClearWinners(
+                            arenaCode: _arenaCode,
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.textPrimary,
+                          foregroundColor: AppColors.surface,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: const Text(
+                          'Tutup Pengumuman',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              final bool hasActivePartai =
+                  GelanggangSyncService.athleteIdentityKey(_athlete).isNotEmpty;
+              final String activePartaiSuffix =
+                  hasActivePartai &&
+                      _athlete.partai.trim().isNotEmpty &&
+                      _athlete.partai.trim() != '-'
+                  ? ' (${_athlete.partai.trim()})'
+                  : '';
+
+              return SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: hasActivePartai ? _openPoolWinnerDialog : null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.amberText,
+                    backgroundColor: AppColors.amberSoft,
+                    disabledForegroundColor: AppColors.textMuted,
+                    disabledBackgroundColor: AppColors.surfaceMuted,
+                    side: BorderSide(
+                      color: hasActivePartai
+                          ? AppColors.amberBorder
+                          : AppColors.border,
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                  ),
+                  child: Text(
+                    'Penentuan Pemenang Partai$activePartaiSuffix',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -1627,13 +1844,13 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                     onPressed: () => _removePenalty(pen.id),
                     icon: Icon(
                       Icons.delete_outline_rounded,
-                      size: 15,
+                      size: 18,
                       color: AppColors.textMuted,
                     ),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(
-                      minWidth: 26,
-                      minHeight: 26,
+                      minWidth: 32,
+                      minHeight: 32,
                     ),
                   ),
                 ],
@@ -1661,10 +1878,19 @@ class _DewanPanelViewState extends State<DewanPanelView> {
           child: Row(
             children: [
               IconButton(
-                onPressed: widget.onBackToPortal,
+                onPressed: () async {
+                  final ok = await showExitArenaConfirmDialog(
+                    context: context,
+                    arenaCode: _arenaCode,
+                    viewLabel: 'Dewan',
+                  );
+                  if (ok && mounted) {
+                    widget.onBackToPortal();
+                  }
+                },
                 tooltip: 'Kembali ke Portal',
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 13),
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
@@ -1672,7 +1898,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   visualDensity: VisualDensity.compact,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
@@ -1802,12 +2028,12 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                         const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 4,
+                            horizontal: 10,
+                            vertical: 6,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(9),
                             border: Border.all(color: AppColors.primaryBorder),
                           ),
                           child: Row(
@@ -1815,15 +2041,15 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                             children: [
                               const Icon(
                                 Icons.published_with_changes_rounded,
-                                size: 12,
+                                size: 15,
                                 color: AppColors.primary,
                               ),
                               if (!isCompact) ...[
-                                const SizedBox(width: 4),
+                                const SizedBox(width: 5),
                                 Text(
                                   'Ganti Partai',
                                   style: TextStyle(
-                                    fontSize: 9.5,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.primaryText,
                                   ),
@@ -1914,12 +2140,12 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                         tooltip: 'Buka Monitoring di Tab Baru',
                         icon: const Icon(
                           Icons.open_in_new_rounded,
-                          size: 15,
+                          size: 17,
                           color: AppColors.blue,
                         ),
                         constraints: const BoxConstraints(
-                          minWidth: 30,
-                          minHeight: 30,
+                          minWidth: 36,
+                          minHeight: 36,
                         ),
                         padding: EdgeInsets.zero,
                         style: IconButton.styleFrom(
@@ -1928,7 +2154,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                           visualDensity: VisualDensity.compact,
                           side: BorderSide(color: AppColors.blueBorder),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(9),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                         ),
                       ),
@@ -1939,9 +2165,9 @@ class _DewanPanelViewState extends State<DewanPanelView> {
               ],
 
               const ThemeToggleButton(
-                buttonSize: 30,
-                iconSize: 15,
-                borderRadius: 9,
+                buttonSize: 36,
+                iconSize: 18,
+                borderRadius: 10,
               ),
               const SizedBox(width: 5),
 
@@ -1954,17 +2180,17 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                   _isFullScreen
                       ? Icons.fullscreen_exit_rounded
                       : Icons.fullscreen_rounded,
-                  size: 16,
+                  size: 18,
                   color: AppColors.textPrimary,
                 ),
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   visualDensity: VisualDensity.compact,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   side: BorderSide(
                     color: _isFullScreen ? AppColors.sky : AppColors.border,

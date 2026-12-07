@@ -125,17 +125,17 @@ class ScoringBakuWidget extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
+                      horizontal: 13,
+                      vertical: 7,
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.emerald,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(9),
                     ),
                     child: const Text(
                       'KLIK READY',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w900,
                         color: Colors.white,
                       ),
@@ -455,9 +455,12 @@ class ScoringBakuWidget extends StatelessWidget {
                   ),
                 );
               },
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(11),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -466,9 +469,9 @@ class ScoringBakuWidget extends StatelessWidget {
                       color: scoreKemantapan == null
                           ? AppColors.amber
                           : AppColors.sky,
-                      size: 15,
+                      size: 18,
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Text(
                         scoreKemantapan == null
@@ -477,7 +480,7 @@ class ScoringBakuWidget extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           color: scoreKemantapan == null
                               ? AppColors.amberText
@@ -509,13 +512,13 @@ class ScoringBakuWidget extends StatelessWidget {
             },
             icon: const Icon(
               Icons.refresh_rounded,
-              size: 13,
+              size: 16,
               color: AppColors.primary,
             ),
             label: Text(
               'Reset',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w800,
                 color: AppColors.primaryText,
               ),
@@ -523,10 +526,10 @@ class ScoringBakuWidget extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: AppColors.primaryBorder),
               backgroundColor: AppColors.primarySoft,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              minimumSize: const Size(56, 30),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+              minimumSize: const Size(76, 38),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(11),
               ),
             ),
           ),

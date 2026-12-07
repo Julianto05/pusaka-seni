@@ -93,7 +93,7 @@ class ScoringHeader extends StatelessWidget {
         ],
         _buildScoreBadge(),
         const SizedBox(width: 6),
-        const ThemeToggleButton(buttonSize: 32, iconSize: 16, borderRadius: 9),
+        const ThemeToggleButton(buttonSize: 38, iconSize: 18, borderRadius: 10),
         const SizedBox(width: 6),
         _buildFullscreenButton(),
         const SizedBox(width: 6),
@@ -131,9 +131,9 @@ class ScoringHeader extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             const ThemeToggleButton(
-              buttonSize: 32,
-              iconSize: 16,
-              borderRadius: 9,
+              buttonSize: 38,
+              iconSize: 18,
+              borderRadius: 10,
             ),
             const SizedBox(width: 6),
             _buildFullscreenButton(),
@@ -297,23 +297,23 @@ class ScoringHeader extends StatelessWidget {
 
     return InkWell(
       onTap: onToggleReady,
-      borderRadius: BorderRadius.circular(9),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: borderColor, width: 1.1),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: borderColor, width: 1.2),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 12, color: textColor),
-            const SizedBox(width: 4),
+            Icon(icon, size: 14, color: textColor),
+            const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w900,
                 color: textColor,
                 letterSpacing: 0.4,
@@ -329,8 +329,8 @@ class ScoringHeader extends StatelessWidget {
     return IconButton(
       onPressed: onBackToMenu,
       tooltip: 'Kembali ke Menu',
-      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 17),
+      constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
       padding: EdgeInsets.zero,
       style: IconButton.styleFrom(
         backgroundColor: AppColors.surfaceSoft,
@@ -338,7 +338,7 @@ class ScoringHeader extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
         side: BorderSide(color: AppColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
@@ -602,9 +602,9 @@ class ScoringHeader extends StatelessWidget {
       tooltip: isFullScreen ? 'Keluar Layar Penuh' : 'Layar Penuh',
       icon: Icon(
         isFullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-        size: 17,
+        size: 19,
       ),
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
       padding: EdgeInsets.zero,
       style: IconButton.styleFrom(
         backgroundColor: AppColors.surfaceSoft,
@@ -612,7 +612,7 @@ class ScoringHeader extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
         side: BorderSide(color: AppColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }

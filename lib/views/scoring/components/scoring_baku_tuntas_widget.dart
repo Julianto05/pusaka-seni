@@ -285,7 +285,7 @@ class ScoringBakuTuntasWidget extends StatelessWidget {
                             crossAxisCount;
                         final double targetH =
                             ((availableH - (rowCount - 1) * spacing) / rowCount)
-                                .clamp(26.0, 50.0);
+                                .clamp(34.0, 58.0);
                         final double aspectRatio = (cellW / targetH).clamp(
                           1.1,
                           3.2,
@@ -353,7 +353,7 @@ class ScoringBakuTuntasWidget extends StatelessWidget {
                                       child: Text(
                                         '+${val.toStringAsFixed(2)}',
                                         style: TextStyle(
-                                          fontSize: 12.5,
+                                          fontSize: 14.5,
                                           fontWeight: FontWeight.w800,
                                           fontFamily: 'monospace',
                                           color: isSelected
@@ -395,20 +395,20 @@ class ScoringBakuTuntasWidget extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: onSubmitFinalScore,
-              icon: const Icon(Icons.done_all_rounded, size: 17),
+              icon: const Icon(Icons.done_all_rounded, size: 20),
               label: const FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
                   'Selesai & Sinkronkan Nilai',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                 ),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.emerald,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 14,
+                  vertical: 15,
+                  horizontal: 18,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

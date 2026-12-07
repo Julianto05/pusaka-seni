@@ -77,6 +77,7 @@ class _ScoringHomeScreenState extends State<ScoringHomeScreen> {
   IconData _targetRoleIcon = Icons.balance_rounded;
   Color _targetRoleColor = const Color(0xFFF59E0B);
   String? _verifiedArenaCode;
+  bool _isHydratingDeepLink = false;
 
   @override
   void initState() {
@@ -104,13 +105,20 @@ class _ScoringHomeScreenState extends State<ScoringHomeScreen> {
       final canonical = GelanggangSyncService.normalizeArenaCode(
         route.arenaCode!,
       );
-      sync.verifyGelanggang(
-        arenaCode: canonical,
-        rawArenaCode: route.arenaCode!,
-      );
-      _verifiedArenaCode = canonical;
-      _currentScreen = target;
-      _hydrateDeepLinkedArena(route.arenaCode!, canonical);
+      if (sync.cloudSyncEnabled) {
+        // Wait for strict backend arena resolution before mounting role views
+        // so Juri never accidentally claims a slot on fallback 'GELANGGANG A'.
+        _isHydratingDeepLink = true;
+        _currentScreen = target;
+        _hydrateDeepLinkedArena(route.arenaCode!, canonical);
+      } else {
+        sync.verifyGelanggang(
+          arenaCode: canonical,
+          rawArenaCode: route.arenaCode!,
+        );
+        _verifiedArenaCode = canonical;
+        _currentScreen = target;
+      }
     } else {
       _currentScreen = ActiveScreen.verification;
     }
@@ -133,6 +141,7 @@ class _ScoringHomeScreenState extends State<ScoringHomeScreen> {
       if (!result.isValid) {
         sync.resetVerification();
         setState(() {
+          _isHydratingDeepLink = false;
           _verifiedArenaCode = null;
           _currentScreen = ActiveScreen.verification;
         });
@@ -167,10 +176,21 @@ class _ScoringHomeScreenState extends State<ScoringHomeScreen> {
         eventCode: info.eventCode,
         jumlahJuri: info.jumlahJuri,
       );
-      if (mounted && _verifiedArenaCode != arenaName) {
-        setState(() => _verifiedArenaCode = arenaName);
+      if (mounted) {
+        setState(() {
+          _isHydratingDeepLink = false;
+          _verifiedArenaCode = arenaName;
+        });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isHydratingDeepLink = false;
+          _verifiedArenaCode = null;
+          _currentScreen = ActiveScreen.verification;
+        });
+      }
+    }
   }
 
   ActiveScreen? _screenFromRoleKey(String roleKey) {
@@ -234,6 +254,29 @@ class _ScoringHomeScreenState extends State<ScoringHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isHydratingDeepLink) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: AppColors.primary),
+              const SizedBox(height: 14),
+              Text(
+                'Memverifikasi gelanggang...',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     switch (_currentScreen) {
       case ActiveScreen.portal:
         return ScoringPortalView(
@@ -278,24 +321,28 @@ class _ScoringHomeScreenState extends State<ScoringHomeScreen> {
         );
       case ActiveScreen.dewan:
         return DewanPanelView(
+          key: ValueKey('dewan_${_verifiedArenaCode ?? ''}'),
           arenaCode: _verifiedArenaCode,
           onBackToPortal: () =>
               setState(() => _currentScreen = ActiveScreen.portal),
         );
       case ActiveScreen.juri:
         return ScoringPanelView(
+          key: ValueKey('juri_${_verifiedArenaCode ?? ''}'),
           arenaCode: _verifiedArenaCode,
           onBackToPortal: () =>
               setState(() => _currentScreen = ActiveScreen.portal),
         );
       case ActiveScreen.timekeeper:
         return TimekeeperPanelView(
+          key: ValueKey('timekeeper_${_verifiedArenaCode ?? ''}'),
           arenaCode: _verifiedArenaCode,
           onBackToPortal: () =>
               setState(() => _currentScreen = ActiveScreen.portal),
         );
       case ActiveScreen.monitoring:
         return MonitoringScoreboardView(
+          key: ValueKey('monitoring_${_verifiedArenaCode ?? ''}'),
           arenaCode: _verifiedArenaCode,
           onBackToPortal: () =>
               setState(() => _currentScreen = ActiveScreen.portal),

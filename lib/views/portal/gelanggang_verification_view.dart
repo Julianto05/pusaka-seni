@@ -44,7 +44,7 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
 
   bool get _isJuriRole => widget.roleName.toLowerCase().contains('juri');
   late int _selectedJuri;
-  late String _syncedArena;
+  String? _syncedArena;
 
   late final TextEditingController _pinController;
   late final FocusNode _pinFocusNode;
@@ -55,18 +55,27 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
   void initState() {
     super.initState();
     final sync = GelanggangSyncService.instance;
-    _syncedArena = _currentTargetArena;
-    final available = sync.getAvailableJudgesForThisDevice(
-      arenaCode: _syncedArena,
-    );
-    if (available.isNotEmpty && !available.contains(sync.selectedJuriNumber)) {
-      _selectedJuri = available.first;
-      sync.setSelectedJuriNumber(_selectedJuri);
+    if (sync.isGelanggangVerified) {
+      _syncedArena = _currentTargetArena;
+      final available = sync.getAvailableJudgesForThisDevice(
+        arenaCode: _syncedArena,
+      );
+      if (available.isNotEmpty &&
+          !available.contains(sync.selectedJuriNumber)) {
+        _selectedJuri = available.first;
+        sync.setSelectedJuriNumber(_selectedJuri);
+      } else {
+        _selectedJuri = sync.selectedJuriNumber;
+      }
+      sync.startRealtimeSync(arenaCode: _syncedArena);
     } else {
-      _selectedJuri = sync.selectedJuriNumber;
+      // Before an arena is verified, never pull stale claims from fallback 'GELANGGANG A'.
+      // Always start cleanly at Juri 1 so Juri 1 is never hidden prematurely.
+      _syncedArena = null;
+      _selectedJuri = 1;
+      sync.setSelectedJuriNumber(1);
     }
     sync.addListener(_handleGelanggangSync);
-    sync.startRealtimeSync(arenaCode: _syncedArena);
 
     _pinController = TextEditingController(text: _pinCode);
     _pinFocusNode = FocusNode();
@@ -86,7 +95,9 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
   @override
   void dispose() {
     GelanggangSyncService.instance.removeListener(_handleGelanggangSync);
-    GelanggangSyncService.instance.stopRealtimeSync(arenaCode: _syncedArena);
+    if (_syncedArena != null) {
+      GelanggangSyncService.instance.stopRealtimeSync(arenaCode: _syncedArena);
+    }
     _pinController.dispose();
     _pinFocusNode.dispose();
     _scannerController?.dispose();
@@ -299,11 +310,26 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
           );
           return;
         }
+        int? requestedJuri;
         if (!available.contains(_selectedJuri)) {
+          requestedJuri = _selectedJuri;
           _selectedJuri = available.first;
         }
         sync.setSelectedJuriNumber(_selectedJuri);
         sync.claimJuri(_selectedJuri, arenaCode: arenaName);
+        if (requestedJuri != null && mounted) {
+          ScaffoldMessenger.of(context).removeCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Slot Juri $requestedJuri sedang dipakai perangkat lain di $arenaName. Dialihkan ke Juri $_selectedJuri (bisa di-reset dari panel Dewan).',
+              ),
+              backgroundColor: AppColors.amber,
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
       }
 
       sync.verifyGelanggang(
@@ -488,7 +514,7 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
         borderRadius: BorderRadius.circular(10),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 11.5, horizontal: 10),
           decoration: BoxDecoration(
             color: isSelected
                 ? widget.accentColor.withValues(alpha: 0.12)
@@ -505,7 +531,7 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
             children: [
               Icon(
                 icon,
-                size: 15,
+                size: 17,
                 color: isSelected ? widget.accentColor : AppColors.textMuted,
               ),
               const SizedBox(width: 6),
@@ -515,7 +541,7 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 13,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     color: isSelected
                         ? widget.accentColor
@@ -539,8 +565,8 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
           IconButton(
             onPressed: widget.onBack,
             tooltip: 'Kembali ke Pilihan Peran',
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
-            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
             padding: EdgeInsets.zero,
             style: IconButton.styleFrom(
               backgroundColor: AppColors.surfaceMuted,
@@ -615,9 +641,9 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
           ),
           const SizedBox(width: 6),
           const ThemeToggleButton(
-            buttonSize: 30,
-            iconSize: 16,
-            borderRadius: 9,
+            buttonSize: 36,
+            iconSize: 18,
+            borderRadius: 10,
           ),
         ],
       ),
@@ -925,14 +951,14 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
           // Tactile Soft-Elevated Touch Numeric Keypad
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 300),
+              constraints: const BoxConstraints(maxWidth: 320),
               child: GridView.count(
                 crossAxisCount: 3,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 7,
-                crossAxisSpacing: 7,
-                childAspectRatio: 2.1,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 1.85,
                 children: [
                   ...['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(
                     (val) => _buildKeypadButton(val, () => _onKeyPress(val)),
@@ -957,7 +983,7 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
           // Explicit Verify Action Button (useful on Chrome/Windows & manual input)
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 300),
+              constraints: const BoxConstraints(maxWidth: 320),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -966,20 +992,20 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
                       : () => _verifyCode(_pinCode),
                   icon: _isVerifying
                       ? const SizedBox(
-                          width: 15,
-                          height: 15,
+                          width: 17,
+                          height: 17,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.verified_user_rounded, size: 16),
+                      : const Icon(Icons.verified_user_rounded, size: 18),
                   label: Text(
                     _isVerifying
                         ? 'Memverifikasi Gelanggang...'
                         : 'Verifikasi Kode Gelanggang',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -988,9 +1014,9 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
                     foregroundColor: Colors.white,
                     disabledBackgroundColor: AppColors.surfaceMuted,
                     disabledForegroundColor: AppColors.textMuted,
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(13),
                     ),
                     elevation: 0,
                   ),
@@ -1019,7 +1045,7 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
@@ -1032,12 +1058,16 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
 
   Widget _buildJuriSelectorSection() {
     final sync = GelanggangSyncService.instance;
+    final bool hasVerifiedArena = sync.isGelanggangVerified;
     final String arena = _currentTargetArena;
-    final activeCount = sync.getActiveJuriCount(arenaCode: arena);
+    final activeCount = hasVerifiedArena
+        ? sync.getActiveJuriCount(arenaCode: arena)
+        : 8;
     final totalJudges = activeCount > 0 ? activeCount : 8;
-    final availableJudges = sync.getAvailableJudgesForThisDevice(
-      arenaCode: arena,
-    );
+    final allJudges = List.generate(totalJudges, (i) => i + 1);
+    final availableJudges = hasVerifiedArena
+        ? sync.getAvailableJudgesForThisDevice(arenaCode: arena)
+        : allJudges;
 
     if (availableJudges.isNotEmpty &&
         !availableJudges.contains(_selectedJuri)) {
@@ -1139,31 +1169,50 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
             Wrap(
               spacing: 7,
               runSpacing: 7,
-              children: availableJudges.map((jNum) {
-                final bool isSelected = jNum == _selectedJuri;
+              children: allJudges.map((jNum) {
+                final bool isAvailable = availableJudges.contains(jNum);
+                final bool isSelected = isAvailable && jNum == _selectedJuri;
 
                 return InkWell(
-                  onTap: () {
-                    setState(() => _selectedJuri = jNum);
-                    sync.setSelectedJuriNumber(jNum);
-                  },
-                  borderRadius: BorderRadius.circular(10),
+                  onTap: isAvailable
+                      ? () {
+                          setState(() => _selectedJuri = jNum);
+                          sync.setSelectedJuriNumber(jNum);
+                        }
+                      : () {
+                          ScaffoldMessenger.of(context).removeCurrentSnackBar();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Slot Juri $jNum sedang digunakan perangkat lain di $arena. Minta Dewan klik "Restart Slot Juri" jika ingin membuka ulang Juri $jNum.',
+                              ),
+                              backgroundColor: AppColors.amber,
+                              behavior: SnackBarBehavior.floating,
+                              duration: const Duration(seconds: 3),
+                            ),
+                          );
+                        },
+                  borderRadius: BorderRadius.circular(11),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
-                    constraints: const BoxConstraints(minWidth: 68),
+                    constraints: const BoxConstraints(minWidth: 78),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 7,
+                      horizontal: 14,
+                      vertical: 10,
                     ),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? AppColors.primary
-                          : AppColors.surfaceSoft,
-                      borderRadius: BorderRadius.circular(10),
+                          : (isAvailable
+                                ? AppColors.surfaceSoft
+                                : AppColors.surfaceMuted),
+                      borderRadius: BorderRadius.circular(11),
                       border: Border.all(
                         color: isSelected
                             ? AppColors.primary
-                            : AppColors.border,
+                            : (isAvailable
+                                  ? AppColors.border
+                                  : AppColors.borderStrong),
                         width: isSelected ? 1.4 : 1.0,
                       ),
                       boxShadow: isSelected
@@ -1186,20 +1235,29 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
                           const Icon(
                             Icons.check_rounded,
                             color: Colors.white,
-                            size: 13,
+                            size: 15,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 5),
+                        ] else if (!isAvailable) ...[
+                          Icon(
+                            Icons.lock_rounded,
+                            color: AppColors.textMuted,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 5),
                         ],
                         Text(
-                          'Juri $jNum',
+                          isAvailable ? 'Juri $jNum' : 'Juri $jNum (Terpakai)',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 13,
                             fontWeight: isSelected
                                 ? FontWeight.w800
                                 : FontWeight.w600,
                             color: isSelected
                                 ? Colors.white
-                                : AppColors.textSecondary,
+                                : (isAvailable
+                                      ? AppColors.textSecondary
+                                      : AppColors.textMuted),
                           ),
                         ),
                       ],
@@ -1210,9 +1268,11 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
             ),
           const SizedBox(height: 6),
           Text(
-            availableJudges.isNotEmpty
-                ? '✓ Juri yang sudah dipilih perangkat lain otomatis disembunyikan.'
-                : '⚠ Hubungi Dewan Pertandingan untuk mengatur ulang slot juri.',
+            !hasVerifiedArena
+                ? '✓ Pilih nomor juri (Juri 1 s/d $totalJudges), lalu masukkan kode gelanggang.'
+                : (availableJudges.isNotEmpty
+                      ? '✓ Slot bertanda kunci sedang dipakai perangkat lain (bisa di-reset oleh Dewan).'
+                      : '⚠ Hubungi Dewan Pertandingan untuk mengatur ulang slot juri.'),
             style: TextStyle(fontSize: 9.5, color: AppColors.textMuted),
           ),
         ],
@@ -1243,13 +1303,13 @@ class _GelanggangVerificationViewState extends State<GelanggangVerificationView>
             child: icon != null
                 ? const Icon(
                     Icons.backspace_rounded,
-                    size: 16,
+                    size: 18,
                     color: AppColors.primary,
                   )
                 : Text(
                     label,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: isDestructive
                           ? AppColors.primaryText

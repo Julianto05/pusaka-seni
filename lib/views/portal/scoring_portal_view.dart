@@ -414,15 +414,15 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
                   )
                 : const Icon(
                     Icons.refresh_rounded,
-                    size: 16,
+                    size: 18,
                     color: AppColors.sky,
                   ),
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
             padding: EdgeInsets.zero,
             style: IconButton.styleFrom(
               backgroundColor: AppColors.skySoft,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
           ),
@@ -487,9 +487,9 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
           ),
           const SizedBox(width: 6),
           const ThemeToggleButton(
-            buttonSize: 32,
-            iconSize: 17,
-            borderRadius: 10,
+            buttonSize: 38,
+            iconSize: 19,
+            borderRadius: 11,
           ),
           const SizedBox(width: 6),
           IconButton(
@@ -498,16 +498,16 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
               _isFullScreen
                   ? Icons.fullscreen_exit_rounded
                   : Icons.fullscreen_rounded,
-              size: 18,
+              size: 20,
               color: AppColors.textSecondary,
             ),
             tooltip: 'Layar Penuh',
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
             padding: EdgeInsets.zero,
             style: IconButton.styleFrom(
               backgroundColor: AppColors.surfaceMuted,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(11),
               ),
             ),
           ),
@@ -680,14 +680,14 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
                           onPressed: onTap,
                           icon: const Icon(
                             Icons.arrow_forward_rounded,
-                            size: 15,
+                            size: 17,
                           ),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
                               actionLabel,
                               style: const TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 13,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -696,11 +696,11 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
                             backgroundColor: accentColor,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
-                              vertical: 10,
-                              horizontal: 8,
+                              vertical: 13,
+                              horizontal: 10,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(13),
                             ),
                             elevation: 0,
                           ),
@@ -722,12 +722,12 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
                               },
                               icon: Icon(
                                 Icons.open_in_new_rounded,
-                                size: 15,
+                                size: 17,
                                 color: accentColor,
                               ),
                               constraints: const BoxConstraints(
-                                minWidth: 36,
-                                minHeight: 36,
+                                minWidth: 42,
+                                minHeight: 42,
                               ),
                               padding: EdgeInsets.zero,
                               style: IconButton.styleFrom(
@@ -736,7 +736,7 @@ class _ScoringPortalViewState extends State<ScoringPortalView> {
                                 visualDensity: VisualDensity.compact,
                                 side: BorderSide(color: badgeBorder),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(13),
                                 ),
                               ),
                             ),

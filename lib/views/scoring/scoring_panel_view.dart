@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../models/scoring_models.dart';
 import '../../services/gelanggang_sync_service.dart';
 import '../../theme/app_theme.dart';
+import 'components/modals/exit_confirm_dialog.dart';
 import 'components/modals/portrait_advisory_banner.dart';
 import 'components/scoring_baku_widget.dart';
 import 'components/scoring_ganda_widget.dart';
@@ -238,9 +239,21 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
       context: context,
       barrierDismissible: true,
       builder: (ctx) {
-        return StatefulBuilder(
-          builder: (dialogCtx, setDialogState) {
+        return ListenableBuilder(
+          listenable: GelanggangSyncService.instance,
+          builder: (dialogCtx, _) {
             final currentSync = GelanggangSyncService.instance;
+            final arenaState = currentSync.getArenaState(_arenaCode);
+            final liveAthlete = arenaState.athlete;
+            final liveCategory = arenaState.category;
+            final liveJurusList = liveCategory == SeniCategory.tunggal
+                ? JurusModel.getTunggalJurusForMode(
+                    modeTitle: arenaState.timerModeTitle,
+                    targetDurationSeconds: arenaState.targetDurationSeconds,
+                  )
+                : (liveCategory == SeniCategory.beregu
+                      ? JurusModel.getBereguJurus()
+                      : const <JurusModel>[]);
             final isReady = currentSync.isJuriReady(
               _juriNumber,
               arenaCode: _arenaCode,
@@ -363,7 +376,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                     borderRadius: BorderRadius.circular(7),
                                   ),
                                   child: Text(
-                                    'PARTAI ${_athlete.partai}',
+                                    'PARTAI ${liveAthlete.partai}',
                                     style: const TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w900,
@@ -384,7 +397,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                     ),
                                   ),
                                   child: Text(
-                                    _category.title.toUpperCase(),
+                                    liveCategory.title.toUpperCase(),
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800,
@@ -392,9 +405,30 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                     ),
                                   ),
                                 ),
-                                if (_athlete.pool.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.tealSoft,
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: Border.all(
+                                      color: AppColors.tealBorder,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    arenaState.timerModeTitle,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.tealText,
+                                    ),
+                                  ),
+                                ),
+                                if (liveAthlete.pool.isNotEmpty)
                                   Text(
-                                    'POOL ${_athlete.pool.toUpperCase()}',
+                                    'POOL ${liveAthlete.pool.toUpperCase()}',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
@@ -405,7 +439,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              _athlete.name,
+                              liveAthlete.name,
                               style: TextStyle(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w900,
@@ -414,13 +448,13 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _athlete.kontingen,
+                              liveAthlete.kontingen,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                            if (_category == SeniCategory.tunggal) ...[
+                            if (liveCategory == SeniCategory.tunggal) ...[
                               const SizedBox(height: 10),
                               Container(
                                 padding: const EdgeInsets.all(9),
@@ -442,9 +476,11 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                         const SizedBox(width: 6),
                                         Expanded(
                                           child: Text(
-                                            _bakuModeDescription,
+                                            _bakuModeDescriptionFor(
+                                              liveJurusList,
+                                            ),
                                             style: TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 11.5,
                                               fontWeight: FontWeight.w800,
                                               color: AppColors.textPrimary,
                                             ),
@@ -456,7 +492,9 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                     Wrap(
                                       spacing: 4,
                                       runSpacing: 4,
-                                      children: _buildBakuWeaponChips(),
+                                      children: _buildBakuWeaponChips(
+                                        liveJurusList,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -537,7 +575,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                       // Button Action
                       SizedBox(
                         width: double.infinity,
-                        height: 48,
+                        height: 54,
                         child: ElevatedButton.icon(
                           onPressed: () {
                             GelanggangSyncService.instance.juriSetReady(
@@ -545,7 +583,6 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                               isReady: true,
                               arenaCode: _arenaCode,
                             );
-                            setDialogState(() {});
                             if (mounted) setState(() {});
                             Navigator.of(ctx).pop();
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -582,7 +619,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                           ),
                           icon: const Icon(
                             Icons.check_circle_rounded,
-                            size: 20,
+                            size: 22,
                           ),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
@@ -591,7 +628,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                   ? 'SUDAH SIAP (KLIK ULANG UNTUK MEMASTIKAN)'
                                   : 'SAYA SIAP MENILAI (READY)',
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.4,
                               ),
@@ -624,29 +661,30 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
     });
   }
 
-  String get _bakuModeDescription {
-    final int totalGerakan = _jurusList.fold(
+  String _bakuModeDescriptionFor(List<JurusModel> sourceList) {
+    final int totalGerakan = sourceList.fold(
       0,
       (sum, j) => sum + j.totalGerakan,
     );
-    final isTK = _jurusList.every(
+    final isTK = sourceList.every(
       (j) => j.weaponGroup.toLowerCase().contains('tangan'),
     );
-    final isSenjata = _jurusList.every(
+    final isSenjata = sourceList.every(
       (j) => !j.weaponGroup.toLowerCase().contains('tangan'),
     );
     if (isTK) {
-      return 'Tangan Kosong ${_jurusList.length} Jurus • Total $totalGerakan Gerakan';
+      return 'Tangan Kosong ${sourceList.length} Jurus • Total $totalGerakan Gerakan';
     } else if (isSenjata) {
-      return 'Senjata ${_jurusList.length} Jurus • Total $totalGerakan Gerakan';
+      return 'Senjata ${sourceList.length} Jurus • Total $totalGerakan Gerakan';
     } else {
-      return 'Standar ${_jurusList.length} Jurus • Total $totalGerakan Gerakan';
+      return 'Standar ${sourceList.length} Jurus • Total $totalGerakan Gerakan';
     }
   }
 
-  List<Widget> _buildBakuWeaponChips() {
+  List<Widget> _buildBakuWeaponChips([List<JurusModel>? source]) {
+    final list = source ?? _jurusList;
     final groups = <String, int>{};
-    for (final j in _jurusList) {
+    for (final j in list) {
       groups[j.weaponGroup] = (groups[j.weaponGroup] ?? 0) + j.totalGerakan;
     }
     return groups.entries.map((entry) {
@@ -668,7 +706,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
         fg = AppColors.purple;
       }
 
-      final jurusInGroup = _jurusList
+      final jurusInGroup = list
           .where((j) => j.weaponGroup == entry.key)
           .toList();
       final String rangeStr = jurusInGroup.length > 1
@@ -782,8 +820,18 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
     _saveOngoingSession();
   }
 
-  void _handleBackToPortal() {
+  Future<void> _handleBackToPortal() async {
+    final ok = await showExitArenaConfirmDialog(
+      context: context,
+      arenaCode: _arenaCode,
+      viewLabel: 'Juri $_juriNumber',
+    );
+    if (!ok || !mounted) return;
     _saveOngoingSession();
+    GelanggangSyncService.instance.releaseOwnJuriClaim(
+      _juriNumber,
+      arenaCode: _arenaCode,
+    );
     if (widget.onBackToPortal != null) {
       widget.onBackToPortal!();
     } else {
@@ -835,9 +883,16 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
       final int? totJurus = _category.isBaku && _jurusList.isNotEmpty
           ? _jurusList.length
           : null;
+      final int totalMistakes = _mistakesPerJurus.fold(0, (sum, m) => sum + m);
+      final double? kebenaran = _category.isBaku
+          ? ((9.90 - (totalMistakes * 0.01)).clamp(0.0, 9.90) * 100.0).round() /
+                100.0
+          : null;
       sync.juriStartScoring(
         juriNumber: _juriNumber,
         currentScore: _calculateCurrentScore(),
+        kebenaran: kebenaran,
+        kemantapan: _category.isBaku ? _scoreKemantapan : null,
         currentJurus: currJurus,
         totalJurus: totJurus,
         jurusLabel: _activeBakuJurusLabel(),
@@ -892,11 +947,15 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
     });
 
     final int totalMistakes = _mistakesPerJurus.fold(0, (sum, m) => sum + m);
-    final double kebenaran = (9.90 - (totalMistakes * 0.01)).clamp(0.0, 9.90);
-    final double total = kebenaran + val;
+    final double kebenaran =
+        ((9.90 - (totalMistakes * 0.01)).clamp(0.0, 9.90) * 100.0).round() /
+        100.0;
+    final double total = ((kebenaran + val) * 100.0).round() / 100.0;
     GelanggangSyncService.instance.juriStartScoring(
       juriNumber: _juriNumber,
       currentScore: total,
+      kebenaran: kebenaran,
+      kemantapan: val,
       currentJurus: _jurusList.isNotEmpty
           ? (_isCompleted ? _jurusList.length : _currentJurusIndex + 1)
           : null,
@@ -987,6 +1046,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
       _firmnessHarmony = null;
       _soulfulness = null;
     });
+    _notifyScoringInProgress();
     _saveOngoingSession();
   }
 
@@ -1441,7 +1501,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                         if (isMatchFinalized)
                           SizedBox(
                             width: double.infinity,
-                            height: 44,
+                            height: 50,
                             child: OutlinedButton(
                               onPressed: () {
                                 Navigator.of(ctx).pop();
@@ -1451,7 +1511,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                 foregroundColor: AppColors.textPrimary,
                                 side: BorderSide(color: AppColors.borderStrong),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(13),
                                 ),
                               ),
                               child: const FittedBox(
@@ -1459,7 +1519,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                 child: Text(
                                   'TUTUP (MENUNGGU PARTAI BERIKUTNYA)',
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
@@ -1609,17 +1669,17 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                 );
               }
             },
-            icon: const Icon(Icons.receipt_long_rounded, size: 12),
+            icon: const Icon(Icons.receipt_long_rounded, size: 15),
             label: const Text(
               'Rincian',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
             ),
             style: OutlinedButton.styleFrom(
               backgroundColor: AppColors.surface,
               foregroundColor: AppColors.skyText,
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(9),
               ),
               side: BorderSide(color: AppColors.skyBorder),
             ),
@@ -1660,16 +1720,18 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
     if (_category.isBaku) {
       final int totalMistakes = _mistakesPerJurus.fold(0, (sum, m) => sum + m);
       final double kebenaran = (9.90 - (totalMistakes * 0.01)).clamp(0.0, 9.90);
-      return kebenaran + (_scoreKemantapan ?? 0.0);
+      final double total = kebenaran + (_scoreKemantapan ?? 0.0);
+      return (total * 100.0).round() / 100.0;
     } else {
       final double totalAddition =
           (_attackDefense ?? 0.0) +
           (_firmnessHarmony ?? 0.0) +
           (_soulfulness ?? 0.0);
-      return (ScoringGandaWidget.baseScore + totalAddition).clamp(
+      final double total = (ScoringGandaWidget.baseScore + totalAddition).clamp(
         ScoringGandaWidget.baseScore,
         ScoringGandaWidget.maxTotalScore,
       );
+      return (total * 100.0).round() / 100.0;
     }
   }
 

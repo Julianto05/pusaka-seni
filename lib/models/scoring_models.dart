@@ -1,4 +1,5 @@
 // Models for Pusaka Seni Scoring IPSI System
+import 'dart:math' as math;
 
 enum SeniCategory {
   tunggal('Seni Tunggal', true),
@@ -394,5 +395,80 @@ class PenaltyDeduction {
     required this.label,
     required this.deduction,
     required this.timestamp,
+  });
+}
+
+class FinalizedScoreDetail {
+  final double score;
+  final double? stdDev;
+  final List<double> juriScores;
+  final String? performanceTime;
+
+  const FinalizedScoreDetail({
+    required this.score,
+    this.stdDev,
+    this.juriScores = const [],
+    this.performanceTime,
+  });
+
+  /// Sample standard deviation matching official IPSI/O2SN Excel `=STDEV(...)`:
+  /// s = sqrt( sum((x_i - mean)^2) / (N - 1) ).
+  /// Scores are normalized to 2 decimal places first to prevent IEEE-754 drift
+  /// (e.g. `9.90 - 0.03 + 0.06` vs `9.93`) from introducing 1e-16 noise.
+  static double computeStdDev(List<double> scores) {
+    if (scores.length < 2) return 0.0;
+    final normalized = scores.map((s) => (s * 100.0).round() / 100.0).toList();
+    final double mean = normalized.reduce((a, b) => a + b) / normalized.length;
+    final double sumSquaredDiff = normalized.fold(
+      0.0,
+      (acc, s) => acc + math.pow(s - mean, 2),
+    );
+    final double sd = math.sqrt(sumSquaredDiff / (normalized.length - 1));
+    return sd < 1e-12 ? 0.0 : sd;
+  }
+
+  /// Exact standard deviation: always recomputed from [juriScores] when
+  /// available so backend 2-decimal rounding never hides small deviations.
+  double get effectiveStdDev =>
+      juriScores.length >= 2 ? computeStdDev(juriScores) : (stdDev ?? 0.0);
+}
+
+class WinnerEntry {
+  final int rankOrder; // 1, 2, 3, 4
+  final String rankLabel; // 'JUARA 1', 'JUARA 2', 'JUARA 3 BERSAMA' / 'JUARA 3'
+  final String athleteName;
+  final String kontingen;
+  final double score;
+  final double? stdDev;
+  final List<double> juriScores;
+  final String? performanceTime;
+
+  const WinnerEntry({
+    required this.rankOrder,
+    required this.rankLabel,
+    required this.athleteName,
+    required this.kontingen,
+    required this.score,
+    this.stdDev,
+    this.juriScores = const [],
+    this.performanceTime,
+  });
+
+  double get effectiveStdDev => juriScores.length >= 2
+      ? FinalizedScoreDetail.computeStdDev(juriScores)
+      : (stdDev ?? 0.0);
+}
+
+class PoolWinnerAnnouncement {
+  final String poolName;
+  final String categoryTitle;
+  final List<WinnerEntry> winners;
+  final bool isVisible;
+
+  const PoolWinnerAnnouncement({
+    required this.poolName,
+    required this.categoryTitle,
+    required this.winners,
+    this.isVisible = true,
   });
 }

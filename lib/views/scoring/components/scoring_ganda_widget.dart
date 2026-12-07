@@ -112,17 +112,17 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
+                          horizontal: 13,
+                          vertical: 7,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.emerald,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(9),
                         ),
                         child: const Text(
                           'KLIK READY',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w900,
                             color: Colors.white,
                           ),
@@ -208,7 +208,7 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
         onTap: () => setState(() => _activeAspectTab = index),
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
           decoration: BoxDecoration(
             color: isSelected
                 ? color.withValues(alpha: 0.12)
@@ -227,7 +227,7 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color: isSelected
                       ? AppColors.textPrimary
@@ -238,7 +238,7 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
               Text(
                 value != null ? '+${value.toStringAsFixed(2)}' : 'Belum',
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11,
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.w800,
                   color: value != null ? color : AppColors.textMuted,
@@ -426,9 +426,9 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
               physics: const BouncingScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 5,
-                mainAxisSpacing: 4,
-                crossAxisSpacing: 4,
-                childAspectRatio: 2.0,
+                mainAxisSpacing: 5,
+                crossAxisSpacing: 5,
+                childAspectRatio: 1.75,
               ),
               itemCount: ScoringGandaWidget.values30.length,
               itemBuilder: (context, index) {
@@ -455,17 +455,20 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                           : null,
                     ),
                     child: Center(
-                      child: Text(
-                        '+${v.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: isSelected
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                          fontFamily: 'monospace',
-                          color: isSelected
-                              ? Colors.white
-                              : AppColors.textPrimary,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '+${v.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: isSelected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            fontFamily: 'monospace',
+                            color: isSelected
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
                         ),
                       ),
                     ),
@@ -484,9 +487,9 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                   onTap: () => onStepChange(-0.01),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    padding: const EdgeInsets.symmetric(vertical: 8.5),
                     decoration: AppDecorations.softTile(
-                      radius: 8,
+                      radius: 9,
                       color: AppColors.surfaceSoft,
                       borderColor: AppColors.border,
                     ),
@@ -495,14 +498,14 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                       children: [
                         Icon(
                           Icons.remove,
-                          size: 12,
+                          size: 15,
                           color: AppColors.textSecondary,
                         ),
-                        SizedBox(width: 2),
+                        const SizedBox(width: 3),
                         Text(
                           '0.01',
                           style: TextStyle(
-                            fontSize: 9.5,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textSecondary,
                           ),
@@ -516,23 +519,27 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
               Expanded(
                 child: InkWell(
                   onTap: () => onStepChange(0.01),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(9),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    padding: const EdgeInsets.symmetric(vertical: 8.5),
                     decoration: BoxDecoration(
                       color: AppColors.emeraldSoft,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(9),
                       border: Border.all(color: AppColors.emeraldBorder),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.add, size: 12, color: AppColors.emerald),
-                        SizedBox(width: 2),
+                        const Icon(
+                          Icons.add,
+                          size: 15,
+                          color: AppColors.emerald,
+                        ),
+                        const SizedBox(width: 3),
                         Text(
                           '0.01',
                           style: TextStyle(
-                            fontSize: 9.5,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                             color: AppColors.emeraldText,
                           ),
@@ -696,20 +703,20 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                   side: BorderSide(color: AppColors.borderStrong),
                   backgroundColor: AppColors.surfaceSoft,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
+                    horizontal: 14,
+                    vertical: 8,
                   ),
-                  minimumSize: const Size(50, 30),
+                  minimumSize: const Size(66, 38),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
                 child: const Text(
                   'Reset',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               ElevatedButton.icon(
                 onPressed: () {
                   if (!widget.isJuriReady) {
@@ -741,22 +748,22 @@ class _ScoringGandaWidgetState extends State<ScoringGandaWidget> {
                     ),
                   );
                 },
-                icon: const Icon(Icons.send_rounded, size: 12),
+                icon: const Icon(Icons.send_rounded, size: 15),
                 label: const Text(
                   'Kirim Nilai',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   disabledBackgroundColor: AppColors.borderStrong,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 4,
+                    horizontal: 16,
+                    vertical: 8,
                   ),
-                  minimumSize: const Size(84, 30),
+                  minimumSize: const Size(102, 38),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   elevation: 0,
                 ),

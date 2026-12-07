@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../models/scoring_models.dart';
 import '../../services/gelanggang_sync_service.dart';
 import '../../theme/app_theme.dart';
+import '../scoring/components/modals/exit_confirm_dialog.dart';
 
 enum TimerStatus { standby, running, paused, stopped }
 
@@ -424,12 +425,12 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                   _status == TimerStatus.running
                       ? Icons.pause_rounded
                       : Icons.play_arrow_rounded,
-                  size: 19,
+                  size: 22,
                 ),
                 label: Text(
                   _status == TimerStatus.running ? 'Jeda' : 'Mulai Timer',
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -439,52 +440,52 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                       : AppColors.emerald,
                   foregroundColor: Colors.white,
                   padding: EdgeInsets.symmetric(
-                    horizontal: isShort ? 14 : 18,
-                    vertical: isShort ? 8 : 10,
+                    horizontal: isShort ? 18 : 24,
+                    vertical: isShort ? 10 : 14,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(13),
                   ),
                   elevation: 0,
                 ),
               ),
               OutlinedButton.icon(
                 onPressed: _status == TimerStatus.standby ? null : _stopTimer,
-                icon: const Icon(Icons.stop_rounded, size: 17),
+                icon: const Icon(Icons.stop_rounded, size: 20),
                 label: const Text(
                   'Stop',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   backgroundColor: AppColors.primarySoft,
                   side: BorderSide(color: AppColors.primaryBorder),
                   padding: EdgeInsets.symmetric(
-                    horizontal: isShort ? 12 : 14,
-                    vertical: isShort ? 8 : 10,
+                    horizontal: isShort ? 16 : 20,
+                    vertical: isShort ? 10 : 14,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(13),
                   ),
                 ),
               ),
               OutlinedButton.icon(
                 onPressed: _status == TimerStatus.running ? null : _resetTimer,
-                icon: const Icon(Icons.refresh_rounded, size: 17),
+                icon: const Icon(Icons.refresh_rounded, size: 20),
                 label: const Text(
                   'Reset',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.textSecondary,
                   backgroundColor: AppColors.surfaceSoft,
                   side: BorderSide(color: AppColors.borderStrong),
                   padding: EdgeInsets.symmetric(
-                    horizontal: isShort ? 12 : 14,
-                    vertical: isShort ? 8 : 10,
+                    horizontal: isShort ? 16 : 20,
+                    vertical: isShort ? 10 : 14,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(13),
                   ),
                 ),
               ),
@@ -532,16 +533,25 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
           child: Row(
             children: [
               IconButton(
-                onPressed: widget.onBackToPortal,
+                onPressed: () async {
+                  final ok = await showExitArenaConfirmDialog(
+                    context: context,
+                    arenaCode: _arenaCode,
+                    viewLabel: 'Time Keeper',
+                  );
+                  if (ok && mounted) {
+                    widget.onBackToPortal();
+                  }
+                },
                 tooltip: 'Kembali ke Portal',
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 13),
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
                   foregroundColor: AppColors.textPrimary,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
@@ -716,9 +726,9 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
               ],
               const SizedBox(width: 6),
               const ThemeToggleButton(
-                buttonSize: 30,
-                iconSize: 15,
-                borderRadius: 9,
+                buttonSize: 36,
+                iconSize: 18,
+                borderRadius: 10,
               ),
               const SizedBox(width: 5),
 
@@ -731,15 +741,15 @@ class _TimekeeperPanelViewState extends State<TimekeeperPanelView> {
                   _isFullScreen
                       ? Icons.fullscreen_exit_rounded
                       : Icons.fullscreen_rounded,
-                  size: 16,
+                  size: 18,
                   color: AppColors.textPrimary,
                 ),
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surfaceMuted,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   side: BorderSide(
                     color: _isFullScreen ? AppColors.teal : AppColors.border,

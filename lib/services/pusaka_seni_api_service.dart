@@ -398,11 +398,41 @@ class PusakaSeniApiService {
     return null;
   }
 
-  // Fetch official finalized scores keyed strictly by unique participant identity
-  // (`doc:<documentId>` or `id:<id>`) so scores never bleed across participants
-  // sharing the same pool or `nomor_partai`.
-  Future<Map<String, double>> fetchFinalizedScoresByPeserta() async {
-    final Map<String, double> results = {};
+  static List<double> _parseNilaiJuriMap(dynamic raw) {
+    dynamic source = raw;
+    if (source is String && source.trim().isNotEmpty) {
+      try {
+        source = jsonDecode(source);
+      } catch (_) {
+        return const [];
+      }
+    }
+    if (source is List) {
+      return source
+          .map((v) => v is num ? v.toDouble() : double.tryParse(v.toString()))
+          .whereType<double>()
+          .toList();
+    }
+    if (source is! Map) return const [];
+    final List<({int idx, double val})> entries = [];
+    for (final e in source.entries) {
+      final numVal = e.value is num
+          ? (e.value as num).toDouble()
+          : double.tryParse(e.value?.toString() ?? '');
+      if (numVal == null) continue;
+      final digits = RegExp(r'\d+').firstMatch(e.key.toString());
+      final idx = digits != null ? (int.tryParse(digits.group(0)!) ?? 99) : 99;
+      entries.add((idx: idx, val: numVal));
+    }
+    entries.sort((a, b) => a.idx.compareTo(b.idx));
+    return entries.map((e) => e.val).toList();
+  }
+
+  // Fetch official finalized scores, per-judge scores, time, and stdDev keyed
+  // strictly by unique participant identity (`doc:<documentId>` or `id:<id>`).
+  Future<Map<String, FinalizedScoreDetail>>
+  fetchFinalizedScoreDetailsByPeserta() async {
+    final Map<String, FinalizedScoreDetail> results = {};
     try {
       final json = await _get(
         '/score-akhirs?populate[peserta]=true&pagination[pageSize]=100&sort=updatedAt:desc',
@@ -416,15 +446,36 @@ class PusakaSeniApiService {
           final docId = peserta['documentId']?.toString().trim() ?? '';
           final id = peserta['id']?.toString().trim() ?? '';
           final score = akumulasi.toDouble();
+          final rawStd = raw['standar_daviasi'] ?? raw['standar_deviasi'];
+          final juriScores = _parseNilaiJuriMap(raw['nilai_juri']);
+          // Always recompute exact SD from nilai_juri when >= 2 judges exist
+          // because Strapi's decimal field may round small values (< 0.005) to 0.
+          final stdDev = juriScores.length >= 2
+              ? FinalizedScoreDetail.computeStdDev(juriScores)
+              : (rawStd is num ? rawStd.toDouble() : 0.0);
+          final rawTime = raw['akurasi_waktu']?.toString().trim();
+          final detail = FinalizedScoreDetail(
+            score: score,
+            stdDev: stdDev,
+            juriScores: juriScores,
+            performanceTime: (rawTime != null && rawTime.isNotEmpty)
+                ? rawTime
+                : null,
+          );
           if (docId.isNotEmpty) {
-            results.putIfAbsent('doc:$docId', () => score);
+            results.putIfAbsent('doc:$docId', () => detail);
           } else if (id.isNotEmpty) {
-            results.putIfAbsent('id:$id', () => score);
+            results.putIfAbsent('id:$id', () => detail);
           }
         }
       }
     } catch (_) {}
     return results;
+  }
+
+  Future<Map<String, double>> fetchFinalizedScoresByPeserta() async {
+    final details = await fetchFinalizedScoreDetailsByPeserta();
+    return details.map((key, value) => MapEntry(key, value.score));
   }
 
   // Post official Score Akhir (final match summary) to live Strapi API
@@ -442,7 +493,7 @@ class PusakaSeniApiService {
       final dataMap = <String, dynamic>{
         'peserta': athleteDocId,
         'nilai_juri': nilaiJuri,
-        'standar_daviasi': double.parse(standarDeviasi.toStringAsFixed(4)),
+        'standar_daviasi': double.parse(standarDeviasi.toStringAsFixed(9)),
         'akumulasi': double.parse(akumulasi.toStringAsFixed(4)),
         'akurasi_waktu': akurasiWaktu,
       };
