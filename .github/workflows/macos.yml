@@ -1,0 +1,116 @@
+name: Pusaka Seni macOS CI & Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Buat GitHub Release setelah build macOS selesai?'
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: 'Nama tag release (contoh: v1.0.2, wajib jika create_release = true)'
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build_and_release_macos:
+    name: Build macOS & Release
+    runs-on: macos-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Enable macOS desktop support
+        run: flutter config --enable-macos-desktop
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Determine release version
+        id: version
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ "${{ inputs.release_tag }}" != "" ]]; then
+            TAG="${{ inputs.release_tag }}"
+          else
+            PUBSPEC_VERSION=$(grep '^version:' pubspec.yaml | tr -d '\r' | awk '{print $2}' | cut -d'+' -f1)
+            TAG="v${PUBSPEC_VERSION}-macos-build.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build macOS Release
+        if: github.event_name != 'pull_request'
+        run: flutter build macos --release
+
+      - name: Prepare macOS release artifacts (ZIP & DMG)
+        if: github.event_name != 'pull_request'
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          mkdir -p release-assets dmg-staging
+          APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
+          if [[ -z "$APP_PATH" ]]; then
+            echo "Error: Built .app bundle not found!"
+            exit 1
+          fi
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "release-assets/pusaka-seni-macos-${TAG}.zip"
+          cp -R "$APP_PATH" dmg-staging/
+          ln -s /Applications dmg-staging/Applications
+          hdiutil create -volname "Pusaka Seni" -srcfolder dmg-staging -ov -format UDZO "release-assets/pusaka-seni-macos-${TAG}.dmg"
+
+      - name: Upload macOS artifacts to GitHub Actions
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pusaka-seni-macos-${{ steps.version.outputs.tag }}
+          path: release-assets/*
+          retention-days: 30
+
+      - name: Create GitHub Release (macOS)
+        if: github.event_name == 'push' || inputs.create_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Pusaka Seni ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          make_latest: ${{ startsWith(github.ref, 'refs/tags/v') && 'true' || 'false' }}
+          draft: false
+          prerelease: false
+          files: |
+            release-assets/*.dmg
+            release-assets/*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
