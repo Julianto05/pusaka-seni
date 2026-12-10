@@ -67,7 +67,7 @@ jobs:
             TAG="${{ inputs.release_tag }}"
           else
             PUBSPEC_VERSION=$(grep '^version:' pubspec.yaml | tr -d '\r' | awk '{print $2}' | cut -d'+' -f1)
-            TAG="v${PUBSPEC_VERSION}-macos-build.${GITHUB_RUN_NUMBER}"
+            TAG="v${PUBSPEC_VERSION}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
@@ -96,6 +96,7 @@ jobs:
         with:
           name: pusaka-seni-macos-${{ steps.version.outputs.tag }}
           path: release-assets/*
+          overwrite: true
           retention-days: 30
 
       - name: Create GitHub Release (macOS)
@@ -106,7 +107,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Pusaka Seni ${{ steps.version.outputs.tag }}
           generate_release_notes: true
-          make_latest: ${{ startsWith(github.ref, 'refs/tags/v') && 'true' || 'false' }}
+          make_latest: true
           draft: false
           prerelease: false
           files: |

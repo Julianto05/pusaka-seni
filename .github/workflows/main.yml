@@ -91,7 +91,7 @@ jobs:
             TAG="${{ inputs.release_tag }}"
           else
             PUBSPEC_VERSION=$(grep '^version:' pubspec.yaml | tr -d '\r' | awk '{print $2}' | cut -d'+' -f1)
-            TAG="v${PUBSPEC_VERSION}-build.${GITHUB_RUN_NUMBER}"
+            TAG="v${PUBSPEC_VERSION}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
@@ -112,6 +112,7 @@ jobs:
         with:
           name: pusaka-seni-android-${{ steps.version.outputs.tag }}
           path: release-assets/*
+          overwrite: true
           retention-days: 30
 
       - name: Create GitHub Release
