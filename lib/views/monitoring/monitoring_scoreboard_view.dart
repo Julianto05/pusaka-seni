@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -39,9 +40,14 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
   double _standardDeviation = 0.0;
   double _dewanPenalties = 0.0;
   bool _isFinalized = false;
+  Set<int> _selectedMedianJuris = const {};
   PoolWinnerAnnouncement? _winnerAnnouncement;
 
   final List<Map<String, dynamic>> _juriStatus = [];
+  String _lastMatchVersion = '';
+  final Map<int, String> _lastJuriSignatures = {};
+  final Set<int> _pulsingJuris = {};
+  final Map<int, Timer> _pulseTimers = {};
 
   /// Displays only the Arena Name (e.g. `GELANGGANG 1`), hiding the arena code.
   String get _displayArenaName {
@@ -56,16 +62,38 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
     super.initState();
     final sync = GelanggangSyncService.instance;
     _arenaCode = widget.arenaCode ?? sync.activeArenaCode;
-    _syncFromGelanggangService();
+    _syncFromGelanggangService(trackActivity: false);
     sync.addListener(_handleGelanggangSync);
     sync.startRealtimeSync(arenaCode: _arenaCode);
   }
 
   @override
   void dispose() {
+    _clearAllPulseTimers();
     GelanggangSyncService.instance.removeListener(_handleGelanggangSync);
     GelanggangSyncService.instance.stopRealtimeSync(arenaCode: _arenaCode);
     super.dispose();
+  }
+
+  void _clearAllPulseTimers() {
+    for (final timer in _pulseTimers.values) {
+      timer.cancel();
+    }
+    _pulseTimers.clear();
+    _pulsingJuris.clear();
+  }
+
+  void _triggerJuriPulse(int juriNumber) {
+    _pulseTimers[juriNumber]?.cancel();
+    _pulsingJuris.add(juriNumber);
+    _pulseTimers[juriNumber] = Timer(const Duration(milliseconds: 850), () {
+      _pulseTimers.remove(juriNumber);
+      if (mounted) {
+        setState(() {
+          _pulsingJuris.remove(juriNumber);
+        });
+      }
+    });
   }
 
   void _handleGelanggangSync() {
@@ -76,13 +104,19 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
       return;
     }
     if (mounted) {
-      setState(() => _syncFromGelanggangService());
+      setState(() => _syncFromGelanggangService(trackActivity: true));
     }
   }
 
-  void _syncFromGelanggangService() {
+  void _syncFromGelanggangService({bool trackActivity = true}) {
     final sync = GelanggangSyncService.instance;
     final state = sync.getArenaState(_arenaCode);
+    if (state.matchVersion != _lastMatchVersion) {
+      _lastMatchVersion = state.matchVersion;
+      _lastJuriSignatures.clear();
+      _clearAllPulseTimers();
+    }
+
     final lockedTitle = state.lockedEventTitle?.trim();
     _eventTitle = (lockedTitle != null && lockedTitle.isNotEmpty)
         ? lockedTitle.toUpperCase()
@@ -97,20 +131,49 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
     _standardDeviation = state.calculateStandardDeviation();
     _dewanPenalties = state.calculateTotalPenalties();
     _isFinalized = state.isMatchFinalized;
+    _selectedMedianJuris = _isFinalized
+        ? state.getSelectedMedianJuriNumbers()
+        : const {};
+    if (_isFinalized && _pulsingJuris.isNotEmpty) {
+      _clearAllPulseTimers();
+    }
     _winnerAnnouncement = state.winnerAnnouncement;
     _officialScore = _isFinalized
-        ? state.officialFinalScore
+        ? (state.officialFinalScore > 0
+              ? state.officialFinalScore
+              : (_medianJuri - _dewanPenalties).clamp(0.0, 99.0))
         : (_medianJuri - _dewanPenalties).clamp(0.0, 99.0);
 
     _juriStatus.clear();
     for (int i = 1; i <= state.activeJuriCount; i++) {
       final data = state.juriScores[i];
       if (data != null) {
+        final score =
+            (data['score'] as num?)?.toDouble() ?? state.defaultBaseScore;
+        final status = data['status']?.toString() ?? 'not_ready';
+        final submitted = data['submitted'] as bool? ?? false;
+        final currentJurus = (data['currentJurus'] as num?)?.toInt();
+        final activityTick = (data['activityTick'] as num?)?.toInt() ?? 0;
+
+        final signature =
+            '$status|${score.toStringAsFixed(2)}|${currentJurus ?? ''}|$activityTick';
+        final prevSignature = _lastJuriSignatures[i];
+        _lastJuriSignatures[i] = signature;
+
+        if (trackActivity &&
+            !_isFinalized &&
+            prevSignature != null &&
+            prevSignature != signature &&
+            (status == 'scoring' || status == 'submitted')) {
+          _triggerJuriPulse(i);
+        }
+
         _juriStatus.add({
           'juri': i,
-          'score':
-              (data['score'] as num?)?.toDouble() ?? state.defaultBaseScore,
-          'submitted': data['submitted'] as bool? ?? false,
+          'score': score,
+          'status': status,
+          'submitted': submitted,
+          'activityTick': activityTick,
         });
       }
     }
@@ -984,33 +1047,100 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
       final double score = j['score'] as double;
       final bool isSubmitted = j['submitted'] == true;
       final bool isReady = sync.isJuriReady(num, arenaCode: _arenaCode);
+      final bool isPulsing = _pulsingJuris.contains(num);
 
-      final bool isPositive = isSubmitted || isReady;
-      final Color headerColor = isPositive
-          ? AppColors.emerald
-          : AppColors.primary;
-      final Color bodyColor = isPositive
-          ? AppColors.emeraldSoft
-          : AppColors.primarySoft;
-      final Color borderColor = isPositive
-          ? AppColors.emeraldBorder
-          : AppColors.primaryBorder;
-      final Color scoreColor = isPositive
-          ? AppColors.emeraldText
-          : AppColors.primaryText;
+      late final Color headerColor;
+      late final Color headerTextColor;
+      late final Color dotColor;
+      late final Color bodyColor;
+      late final Color borderColor;
+      late final Color scoreColor;
+      late final double borderWidth;
+      List<BoxShadow>? cardShadow;
 
-      final cardWidget = Container(
+      if (_isFinalized) {
+        // Setelah Dewan mengesahkan nilai partai: HANYA box juri yang nilainya
+        // terpilih sebagai median yang menyala kuning; lainnya warna normal.
+        final bool isSelectedMedian = _selectedMedianJuris.contains(num);
+        if (isSelectedMedian) {
+          headerColor = const Color(0xFFEAB308);
+          headerTextColor = const Color(0xFF422006);
+          dotColor = const Color(0xFF422006);
+          bodyColor = const Color(0xFFFEF9C3);
+          borderColor = const Color(0xFFCA8A04);
+          scoreColor = const Color(0xFF713F12);
+          borderWidth = 2.6;
+          cardShadow = [
+            BoxShadow(
+              color: const Color(0xFFEAB308).withValues(alpha: 0.42),
+              blurRadius: 14,
+              spreadRadius: 1,
+              offset: const Offset(0, 3),
+            ),
+          ];
+        } else {
+          headerColor = AppColors.emerald;
+          headerTextColor = Colors.white;
+          dotColor = Colors.white;
+          bodyColor = AppColors.emeraldSoft;
+          borderColor = AppColors.emeraldBorder;
+          scoreColor = AppColors.emeraldText;
+          borderWidth = 1.6;
+        }
+      } else {
+        // Saat penilaian berlangsung: box juri berkedip kuning sesaat ketika
+        // tombol penilaian ditekan, lalu otomatis kembali ke warna normal.
+        if (isPulsing) {
+          headerColor = const Color(0xFFEAB308);
+          headerTextColor = const Color(0xFF422006);
+          dotColor = const Color(0xFF422006);
+          bodyColor = const Color(0xFFFEF08A);
+          borderColor = const Color(0xFFD97706);
+          scoreColor = const Color(0xFF78350F);
+          borderWidth = 2.8;
+          cardShadow = [
+            BoxShadow(
+              color: const Color(0xFFF59E0B).withValues(alpha: 0.5),
+              blurRadius: 16,
+              spreadRadius: 1.5,
+              offset: const Offset(0, 2),
+            ),
+          ];
+        } else if (isSubmitted || isReady) {
+          headerColor = AppColors.emerald;
+          headerTextColor = Colors.white;
+          dotColor = Colors.white;
+          bodyColor = AppColors.emeraldSoft;
+          borderColor = AppColors.emeraldBorder;
+          scoreColor = AppColors.emeraldText;
+          borderWidth = 1.6;
+        } else {
+          headerColor = AppColors.primary;
+          headerTextColor = Colors.white;
+          dotColor = Colors.white;
+          bodyColor = AppColors.primarySoft;
+          borderColor = AppColors.primaryBorder;
+          scoreColor = AppColors.primaryText;
+          borderWidth = 1.6;
+        }
+      }
+
+      final cardWidget = AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
         margin: EdgeInsets.symmetric(horizontal: compact ? 3.5 : 4.5),
         decoration: BoxDecoration(
           color: bodyColor,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor, width: 1.6),
+          border: Border.all(color: borderColor, width: borderWidth),
+          boxShadow: cardShadow,
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
               width: double.infinity,
               padding: EdgeInsets.symmetric(
                 vertical: compact ? 5.5 : 8.5,
@@ -1026,9 +1156,9 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                     Container(
                       width: compact ? 7 : 8.5,
                       height: compact ? 7 : 8.5,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white,
+                        color: dotColor,
                       ),
                     ),
                     const SizedBox(width: 5),
@@ -1038,7 +1168,7 @@ class _MonitoringScoreboardViewState extends State<MonitoringScoreboardView> {
                       style: TextStyle(
                         fontSize: compact ? 12 : 15.5,
                         fontWeight: FontWeight.w900,
-                        color: Colors.white,
+                        color: headerTextColor,
                         letterSpacing: 0.6,
                       ),
                     ),

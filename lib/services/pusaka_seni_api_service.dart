@@ -33,11 +33,19 @@ class PusakaSeniApiService {
       'd184ac1ac83b201cafd536675c01356ea36bcbd608ca30a66f62a617887d2561fc8017dd07e98c30cc591690e626a271c3402dbf3d73529e72368522fa1159fbe249d8810975cee031bec033355e6fa258a713b5c1df4d89d02e08454f60ddd33de09f765579aee70784ed6b9aa54e866a1b642304306510dd7e470d93201447';
   static const Duration _timeout = Duration(seconds: 8);
 
-  final http.Client _client = http.Client();
+  static final http.Client _sharedClient = http.Client();
+  http.Client get _client => _sharedClient;
 
   /// Last server wall-clock timestamp parsed from HTTP `Date` response header.
   /// Used to eliminate cross-device clock skew when syncing live timers.
   DateTime? lastServerTime;
+  int? lastRequestMidpointMs;
+  int? lastRequestRttMs;
+
+  /// Millisecond-precision server timestamp parsed from Strapi JSON `updatedAt`
+  /// on write responses, paired with the local UTC midpoint of that request.
+  int? lastExactServerTimeMs;
+  int? lastExactServerMidpointMs;
 
   static DateTime? _parseHttpDate(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
@@ -96,9 +104,13 @@ class PusakaSeniApiService {
 
   Future<dynamic> _get(String endpoint) async {
     final uri = Uri.parse('$baseApiUrl$endpoint');
+    final int t0 = DateTime.now().toUtc().millisecondsSinceEpoch;
     final response = await _client
         .get(uri, headers: _headers())
         .timeout(_timeout);
+    final int t1 = DateTime.now().toUtc().millisecondsSinceEpoch;
+    lastRequestMidpointMs = (t0 + t1) ~/ 2;
+    lastRequestRttMs = t1 - t0;
     final serverDate = _parseHttpDate(response.headers['date']);
     if (serverDate != null) {
       lastServerTime = serverDate;
@@ -618,12 +630,30 @@ class PusakaSeniApiService {
         final putUri = Uri.parse(
           '$baseApiUrl/scores/$targetDocId?status=draft',
         );
+        final int t0 = DateTime.now().toUtc().millisecondsSinceEpoch;
         final putRes = await _client
             .put(putUri, headers: _headers(isJson: true), body: payload)
             .timeout(_timeout);
+        final int t1 = DateTime.now().toUtc().millisecondsSinceEpoch;
+        final serverDate = _parseHttpDate(putRes.headers['date']);
+        if (serverDate != null) {
+          lastServerTime = serverDate;
+          lastRequestMidpointMs = (t0 + t1) ~/ 2;
+          lastRequestRttMs = t1 - t0;
+        }
         if (putRes.statusCode >= 200 && putRes.statusCode < 300) {
           final decoded = jsonDecode(putRes.body);
           if (decoded is Map && decoded['data'] is Map) {
+            final updatedAtRaw = decoded['data']['updatedAt']?.toString();
+            final updatedAtMs = updatedAtRaw != null
+                ? DateTime.tryParse(
+                    updatedAtRaw,
+                  )?.toUtc().millisecondsSinceEpoch
+                : null;
+            if (updatedAtMs != null) {
+              lastExactServerTimeMs = updatedAtMs;
+              lastExactServerMidpointMs = (t0 + t1) ~/ 2;
+            }
             return decoded['data']['documentId']?.toString() ?? targetDocId;
           }
           return targetDocId;
@@ -634,12 +664,28 @@ class PusakaSeniApiService {
       }
 
       final postUri = Uri.parse('$baseApiUrl/scores?status=draft');
+      final int t0 = DateTime.now().toUtc().millisecondsSinceEpoch;
       final postRes = await _client
           .post(postUri, headers: _headers(isJson: true), body: payload)
           .timeout(_timeout);
+      final int t1 = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final serverDate = _parseHttpDate(postRes.headers['date']);
+      if (serverDate != null) {
+        lastServerTime = serverDate;
+        lastRequestMidpointMs = (t0 + t1) ~/ 2;
+        lastRequestRttMs = t1 - t0;
+      }
       if (postRes.statusCode >= 200 && postRes.statusCode < 300) {
         final decoded = jsonDecode(postRes.body);
         if (decoded is Map && decoded['data'] is Map) {
+          final updatedAtRaw = decoded['data']['updatedAt']?.toString();
+          final updatedAtMs = updatedAtRaw != null
+              ? DateTime.tryParse(updatedAtRaw)?.toUtc().millisecondsSinceEpoch
+              : null;
+          if (updatedAtMs != null) {
+            lastExactServerTimeMs = updatedAtMs;
+            lastExactServerMidpointMs = (t0 + t1) ~/ 2;
+          }
           return decoded['data']['documentId']?.toString();
         }
       }

@@ -34,11 +34,55 @@ class GelanggangArenaState {
   bool isTimerAuthority = false;
   int targetDurationSeconds = 180;
   int timerRemainingSeconds = 180;
+  int? timerAnchorRemainingMs;
+  int? lastRemoteTimerEndAtServerMs;
+  final Stopwatch timerStopwatch = Stopwatch();
   String timerStatus = 'standby'; // 'standby', 'running', 'paused', 'stopped'
   String timerModeTitle = 'Standar (03:00)';
 
-  // Active Judges Configuration (3, 4, 5, 8, 10; Dewan is sole authority)
-  int activeJuriCount = 8;
+  /// Exact remaining time in milliseconds using a monotonic hardware Stopwatch
+  /// so timer ticks never drift behind a real physical stopwatch.
+  int get currentTimerRemainingMs {
+    if (timerStatus == 'running' && timerAnchorRemainingMs != null) {
+      return timerAnchorRemainingMs! - timerStopwatch.elapsedMilliseconds;
+    }
+    return timerAnchorRemainingMs ?? (timerRemainingSeconds * 1000);
+  }
+
+  /// Displays whole seconds aligned cleanly to every 1000ms boundary
+  /// (e.g., 180000..179001ms -> 180s, 179000..178001ms -> 179s, 0..-999ms -> 0s, -1000ms -> -1s).
+  int get computedTimerRemainingSeconds =>
+      (currentTimerRemainingMs / 1000.0).ceil();
+
+  void anchorRunningTimerMs(int remainingMs) {
+    timerAnchorRemainingMs = remainingMs;
+    timerStopwatch
+      ..reset()
+      ..start();
+    timerRemainingSeconds = (remainingMs / 1000.0).ceil();
+  }
+
+  void pauseOrStopTimerAnchor({int? overrideRemainingMs}) {
+    final int frozenMs = overrideRemainingMs ?? currentTimerRemainingMs;
+    timerStopwatch
+      ..stop()
+      ..reset();
+    timerAnchorRemainingMs = frozenMs;
+    lastRemoteTimerEndAtServerMs = null;
+    timerRemainingSeconds = (frozenMs / 1000.0).ceil();
+  }
+
+  void resetTimerAnchor(int durationSeconds) {
+    timerStopwatch
+      ..stop()
+      ..reset();
+    timerAnchorRemainingMs = durationSeconds * 1000;
+    lastRemoteTimerEndAtServerMs = null;
+    timerRemainingSeconds = durationSeconds;
+  }
+
+  // Active Judges Configuration (4 atau 6; Dewan is sole authority)
+  int activeJuriCount = 4;
   bool hasDewanJuriCount = false;
   final Map<int, Map<String, dynamic>> juriScores = {};
 
@@ -88,6 +132,7 @@ class GelanggangArenaState {
     'isReady': false,
     'status': 'not_ready', // 'not_ready', 'ready', 'scoring', 'submitted'
     'submitted': false,
+    'activityTick': 0,
   };
 
   void _initJuriScores() {
@@ -173,6 +218,37 @@ class GelanggangArenaState {
     return (scores[(n ~/ 2) - 1] + scores[n ~/ 2]) / 2.0;
   }
 
+  bool get isAllJudgesSubmitted {
+    if (activeJuriCount <= 0) return false;
+    for (int i = 1; i <= activeJuriCount; i++) {
+      if (!isJuriSubmitted(i)) return false;
+    }
+    return true;
+  }
+
+  /// Returns the exact 1 (odd N) or 2 (even N) judge numbers whose scores are
+  /// selected as the middle/median values for the final score.
+  Set<int> getSelectedMedianJuriNumbers() {
+    final List<({int juri, double score})> entries = [];
+    for (int i = 1; i <= activeJuriCount; i++) {
+      final j = juriScores[i];
+      if (j != null) {
+        final raw = (j['score'] as num?)?.toDouble() ?? defaultBaseScore;
+        entries.add((juri: i, score: (raw * 100.0).round() / 100.0));
+      }
+    }
+    if (entries.isEmpty) return const {};
+    entries.sort((a, b) {
+      final cmp = a.score.compareTo(b.score);
+      return cmp != 0 ? cmp : a.juri.compareTo(b.juri);
+    });
+    final int n = entries.length;
+    if (n % 2 == 1) {
+      return {entries[n ~/ 2].juri};
+    }
+    return {entries[(n ~/ 2) - 1].juri, entries[n ~/ 2].juri};
+  }
+
   double calculateStandardDeviation() {
     if (activeJuriCount < 2) return 0.0;
     return FinalizedScoreDetail.computeStdDev(_activeJuriScoreValues());
@@ -193,7 +269,7 @@ class GelanggangSyncService extends ChangeNotifier {
       GelanggangSyncService._internal();
   static GelanggangSyncService get instance => _instance;
 
-  static const Duration _pollInterval = Duration(milliseconds: 1500);
+  static const Duration _pollInterval = Duration(milliseconds: 500);
 
   static bool _isTestEnvironment() {
     if (kIsWeb) return false;
@@ -247,6 +323,9 @@ class GelanggangSyncService extends ChangeNotifier {
   bool _isGelanggangVerified = false;
   int _lastRevMs = 0;
   int _serverClockOffsetMs = 0;
+  bool _hasServerClockOffset = false;
+  int? _httpDateOffsetMinMs;
+  int? _httpDateOffsetMaxMs;
 
   int _selectedJuriNumber = 1; // Locked juri assigned to this mobile device
   late final String _deviceId =
@@ -265,11 +344,96 @@ class GelanggangSyncService extends ChangeNotifier {
     return _lastRevMs;
   }
 
-  void _updateServerClockOffset(DateTime? serverNow) {
+  int _nowServerAlignedMs() =>
+      DateTime.now().millisecondsSinceEpoch + _serverClockOffsetMs;
+
+  void _updateServerClockOffset(
+    DateTime? serverNow, {
+    int? localMidpointMs,
+    int? rttMs,
+  }) {
     if (serverNow == null) return;
-    final localNowMs = DateTime.now().millisecondsSinceEpoch;
-    final serverMs = serverNow.toUtc().millisecondsSinceEpoch;
-    _serverClockOffsetMs = serverMs - localNowMs;
+    final int midMs =
+        localMidpointMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
+    final int serverMs = serverNow.toUtc().millisecondsSinceEpoch;
+    final int rtt = rttMs ?? 0;
+
+    // Ignore high-RTT spikes once we already have a calibrated offset
+    if (_hasServerClockOffset && rtt > 1500) return;
+
+    // HTTP Date header is floored to whole seconds: true server time lies in
+    // [serverMs, serverMs + 999], widened by half-RTT uncertainty.
+    // Intersecting successive polls rapidly converges to ~30-50ms accuracy.
+    final int halfRtt = (rtt ~/ 2).clamp(0, 400);
+    final int lo = serverMs - midMs - halfRtt;
+    final int hi = serverMs + 999 - midMs + halfRtt;
+
+    final int prevOffset = _serverClockOffsetMs;
+    if (_httpDateOffsetMinMs == null || _httpDateOffsetMaxMs == null) {
+      _httpDateOffsetMinMs = lo;
+      _httpDateOffsetMaxMs = hi;
+    } else {
+      final int nextLo = math.max(_httpDateOffsetMinMs!, lo);
+      final int nextHi = math.min(_httpDateOffsetMaxMs!, hi);
+      if (nextLo <= nextHi) {
+        _httpDateOffsetMinMs = nextLo;
+        _httpDateOffsetMaxMs = nextHi;
+      } else {
+        // System clock jumped or previous outlier; reset window cleanly
+        _httpDateOffsetMinMs = lo;
+        _httpDateOffsetMaxMs = hi;
+      }
+    }
+    _serverClockOffsetMs = (_httpDateOffsetMinMs! + _httpDateOffsetMaxMs!) ~/ 2;
+    _hasServerClockOffset = true;
+
+    if ((_serverClockOffsetMs - prevOffset).abs() >= 150) {
+      _realignRemoteRunningTimers();
+    }
+  }
+
+  /// Refines [_serverClockOffsetMs] using Strapi's millisecond-precision
+  /// `updatedAt` timestamp from write responses (~20-50ms precision).
+  /// Returns true if the offset shifted significantly (>= 150ms).
+  bool _updateExactServerClockOffset(int? serverMs, int? localMidpointMs) {
+    if (serverMs == null || localMidpointMs == null) return false;
+    final int sampleOffset = serverMs - localMidpointMs;
+    final int prevOffset = _serverClockOffsetMs;
+    if (!_hasServerClockOffset ||
+        (sampleOffset - _serverClockOffsetMs).abs() > 1500) {
+      _serverClockOffsetMs = sampleOffset;
+    } else {
+      _serverClockOffsetMs = ((_serverClockOffsetMs * 2) + sampleOffset) ~/ 3;
+    }
+    _httpDateOffsetMinMs = _serverClockOffsetMs - 100;
+    _httpDateOffsetMaxMs = _serverClockOffsetMs + 100;
+    _hasServerClockOffset = true;
+
+    final bool shifted = (_serverClockOffsetMs - prevOffset).abs() >= 150;
+    if (shifted) {
+      _realignRemoteRunningTimers();
+    }
+    return shifted;
+  }
+
+  /// Whenever clock calibration tightens on a Monitor/receiver, immediately
+  /// re-align any running remote timer to its exact server `endAt` target.
+  void _realignRemoteRunningTimers() {
+    if (!_hasServerClockOffset) return;
+    final int nowServerMs = _nowServerAlignedMs();
+    for (final entry in _arenaStates.entries) {
+      final state = entry.value;
+      if (!state.isTimerAuthority &&
+          state.timerStatus == 'running' &&
+          state.lastRemoteTimerEndAtServerMs != null) {
+        final int refinedRemMs =
+            state.lastRemoteTimerEndAtServerMs! - nowServerMs;
+        if ((refinedRemMs - state.currentTimerRemainingMs).abs() >= 200) {
+          state.anchorRunningTimerMs(refinedRemMs);
+          _emitSync('TIMEKEEPER_TIMER_SYNC', entry.key);
+        }
+      }
+    }
   }
 
   static int _parseServerUpdatedAtMs(Map<String, dynamic> rec) {
@@ -668,7 +832,11 @@ class GelanggangSyncService extends ChangeNotifier {
     try {
       final api = PusakaSeniApiService();
       final records = await api.fetchSyncRecords(targetArena);
-      _updateServerClockOffset(api.lastServerTime);
+      _updateServerClockOffset(
+        api.lastServerTime,
+        localMidpointMs: api.lastRequestMidpointMs,
+        rttMs: api.lastRequestRttMs,
+      );
       if (records.isNotEmpty) {
         applyRemoteSyncRecords(
           targetArena,
@@ -721,7 +889,8 @@ class GelanggangSyncService extends ChangeNotifier {
 
     final encodedPayload = jsonEncode(payload);
     Future<void> send() async {
-      final docId = await PusakaSeniApiService().upsertSyncRecord(
+      final api = PusakaSeniApiService();
+      final docId = await api.upsertSyncRecord(
         syncKey: key,
         nilai: nilai,
         waktu: rev.toString(),
@@ -731,6 +900,26 @@ class GelanggangSyncService extends ChangeNotifier {
       );
       if (docId != null && docId.isNotEmpty) {
         state.remoteDocIds[key] = docId;
+      }
+      final bool exactShifted = _updateExactServerClockOffset(
+        api.lastExactServerTimeMs,
+        api.lastExactServerMidpointMs,
+      );
+      if (api.lastExactServerTimeMs == null && api.lastServerTime != null) {
+        _updateServerClockOffset(
+          api.lastServerTime,
+          localMidpointMs: api.lastRequestMidpointMs,
+          rttMs: api.lastRequestRttMs,
+        );
+      }
+      // If Timekeeper's server clock calibration just sharpened after starting
+      // the timer, immediately re-push the exact `ea` once so Monitor aligns
+      // without waiting for the next heartbeat.
+      if (exactShifted &&
+          topic == 'timer' &&
+          state.isTimerAuthority &&
+          state.timerStatus == 'running') {
+        _pushTimerState(arenaCode);
       }
     }
 
@@ -767,14 +956,22 @@ class GelanggangSyncService extends ChangeNotifier {
     GelanggangArenaState state,
     int anchorMs,
   ) {
-    return {
+    final int remMs = state.currentTimerRemainingMs;
+    final map = <String, dynamic>{
       'st': state.timerStatus,
-      'rem': state.timerRemainingSeconds,
+      'rem': (remMs / 1000.0).ceil(),
+      'rms': remMs,
       'dur': state.targetDurationSeconds,
       'mt': _truncate(state.timerModeTitle, 28),
       'at': anchorMs,
       'dev': _deviceId,
     };
+    if (state.timerStatus == 'running' && _hasServerClockOffset) {
+      // Exact server-epoch millisecond when countdown hits 00:00.
+      // Eliminates upload latency, poll latency, and download latency completely!
+      map['ea'] = anchorMs + _serverClockOffsetMs + remMs;
+    }
+    return map;
   }
 
   Map<String, dynamic> _buildJuriPayload(
@@ -811,6 +1008,10 @@ class GelanggangSyncService extends ChangeNotifier {
     final jl = entry['jurusLabel']?.toString();
     if (jl != null && jl.isNotEmpty) {
       map['jl'] = _truncate(jl, 16);
+    }
+    final act = (entry['activityTick'] as num?)?.toInt() ?? 0;
+    if (act > 0) {
+      map['act'] = act;
     }
     return map;
   }
@@ -883,14 +1084,16 @@ class GelanggangSyncService extends ChangeNotifier {
   void _pushTimerState(String arenaCode) {
     final state = _ensureArenaState(arenaCode);
     final anchorMs = DateTime.now().millisecondsSinceEpoch;
-    final int absSec = state.timerRemainingSeconds.abs();
+    final int currentSec = state.computedTimerRemainingSeconds;
+    state.timerRemainingSeconds = currentSec;
+    final int absSec = currentSec.abs();
     final String mmss =
         '${(absSec ~/ 60).toString().padLeft(2, '0')}:${(absSec % 60).toString().padLeft(2, '0')}';
-    final String timeText = state.timerRemainingSeconds < 0 ? '-$mmss' : mmss;
+    final String timeText = currentSec < 0 ? '-$mmss' : mmss;
     _pushSyncKey(
       arenaCode: arenaCode,
       topic: 'timer',
-      nilai: state.timerRemainingSeconds.toDouble(),
+      nilai: currentSec.toDouble(),
       label:
           'Timer Pertandingan (${state.timerModeTitle} • ${state.timerStatus.toUpperCase()} $timeText)',
       payload: _buildTimerPayload(state, anchorMs),
@@ -900,7 +1103,7 @@ class GelanggangSyncService extends ChangeNotifier {
   void _startTimerHeartbeat(String targetArena, GelanggangArenaState state) {
     state.timerHeartbeat?.cancel();
     if (!cloudSyncEnabled) return;
-    state.timerHeartbeat = Timer.periodic(const Duration(seconds: 2), (_) {
+    state.timerHeartbeat = Timer.periodic(const Duration(seconds: 5), (_) {
       if (state.timerStatus == 'running' && state.isTimerAuthority) {
         _pushTimerState(targetArena);
       } else {
@@ -970,9 +1173,17 @@ class GelanggangSyncService extends ChangeNotifier {
 
   void _startLocalDisplayTimer(String targetArena, GelanggangArenaState state) {
     state.activeTimer?.cancel();
-    state.activeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      state.timerRemainingSeconds--;
-      _emitSync('TIMEKEEPER_TIMER_SYNC', targetArena);
+    state.activeTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+      if (state.timerStatus != 'running') {
+        state.activeTimer?.cancel();
+        state.activeTimer = null;
+        return;
+      }
+      final int nextSec = state.computedTimerRemainingSeconds;
+      if (nextSec != state.timerRemainingSeconds) {
+        state.timerRemainingSeconds = nextSec;
+        _emitSync('TIMEKEEPER_TIMER_SYNC', targetArena);
+      }
     });
   }
 
@@ -1102,9 +1313,6 @@ class GelanggangSyncService extends ChangeNotifier {
         if (data != null) {
           markRemoteApplied(matchKey, rev, matchServerMs);
           final remoteMk = data['mk']?.toString() ?? '';
-          final isNewMatch =
-              remoteMk.isNotEmpty && remoteMk != state.matchVersion;
-
           final remoteCategoryName = data['c']?.toString() ?? '';
           final remoteCategory = SeniCategory.values.firstWhere(
             (c) => c.name == remoteCategoryName,
@@ -1121,6 +1329,13 @@ class GelanggangSyncService extends ChangeNotifier {
             pool: remotePool,
             partai: remotePartai,
           );
+          final bool athleteOrCategoryChanged =
+              remoteCategory != state.category ||
+              remotePartai != state.nomorPartai ||
+              !isSameAthlete(remoteAthlete, state.athlete);
+          final bool isNewMatch =
+              (remoteMk.isNotEmpty && remoteMk != state.matchVersion) ||
+              athleteOrCategoryChanged;
           final remoteJuriCount =
               (data['jc'] as num?)?.toInt() ?? state.activeJuriCount;
           final remoteFinalized = data['fin'] == 1 || data['fin'] == true;
@@ -1185,52 +1400,89 @@ class GelanggangSyncService extends ChangeNotifier {
         if (data != null) {
           markRemoteApplied(timerKey, rev, serverMs);
           final remoteDev = data['dev']?.toString() ?? '';
-          if (remoteDev.isNotEmpty && remoteDev != _deviceId) {
-            state.isTimerAuthority = false;
-            _stopTimerHeartbeat(state);
-          }
-
-          final st = data['st']?.toString() ?? 'standby';
-          final rem =
-              (data['rem'] as num?)?.toInt() ??
-              (rec['nilai'] as num?)?.toInt() ??
-              state.targetDurationSeconds;
-          final dur =
-              (data['dur'] as num?)?.toInt() ?? state.targetDurationSeconds;
-          final mt = data['mt']?.toString() ?? state.timerModeTitle;
-          final at = (data['at'] as num?)?.toInt() ?? rev;
-
-          state.targetDurationSeconds = dur;
-          state.timerModeTitle = mt;
-          state.timerStatus = st;
-
-          if (st == 'running') {
-            int elapsedSec = 0;
-            final updatedAtRaw = rec['updatedAt']?.toString();
-            final remoteServerUpdatedAt = updatedAtRaw != null
-                ? DateTime.tryParse(updatedAtRaw)?.toUtc()
-                : null;
-            if (serverNow != null && remoteServerUpdatedAt != null) {
-              // Clock-skew-free delta using Strapi's own server clock
-              elapsedSec = math.max(
-                0,
-                serverNow.toUtc().difference(remoteServerUpdatedAt).inSeconds,
-              );
-            } else {
-              final nowMs = DateTime.now().millisecondsSinceEpoch;
-              elapsedSec = math.max(0, ((nowMs - at) / 1000).round());
-            }
-            state.timerRemainingSeconds = rem - elapsedSec;
-            _startLocalDisplayTimer(targetArena, state);
+          if (remoteDev.isNotEmpty &&
+              remoteDev == _deviceId &&
+              state.isTimerAuthority) {
+            // Ignore echo of our own authoritative timer push so the
+            // Timekeeper stopwatch never rewinds or stutters on heartbeats.
           } else {
-            state.activeTimer?.cancel();
-            state.activeTimer = null;
-            state.timerRemainingSeconds = rem;
+            if (remoteDev.isNotEmpty && remoteDev != _deviceId) {
+              state.isTimerAuthority = false;
+              _stopTimerHeartbeat(state);
+            }
+
+            final bool wasRunning = state.timerStatus == 'running';
+            final int prevDur = state.targetDurationSeconds;
+
+            final st = data['st']?.toString() ?? 'standby';
+            final rem =
+                (data['rem'] as num?)?.toInt() ??
+                (rec['nilai'] as num?)?.toInt() ??
+                state.targetDurationSeconds;
+            final rms = (data['rms'] as num?)?.toInt();
+            final ea = (data['ea'] as num?)?.toInt();
+            final dur =
+                (data['dur'] as num?)?.toInt() ?? state.targetDurationSeconds;
+            final mt = data['mt']?.toString() ?? state.timerModeTitle;
+            final at = (data['at'] as num?)?.toInt() ?? rev;
+
+            state.targetDurationSeconds = dur;
+            state.timerModeTitle = mt;
+            state.timerStatus = st;
+
+            if (st == 'running') {
+              final int baseRemMs = rms ?? (rem * 1000);
+              late final int targetRemainingMs;
+              if (ea != null && _hasServerClockOffset) {
+                // Zero-latency path: compute remaining time directly from
+                // Timekeeper's exact server-epoch zero-crossing timestamp.
+                state.lastRemoteTimerEndAtServerMs = ea;
+                targetRemainingMs = ea - _nowServerAlignedMs();
+              } else {
+                state.lastRemoteTimerEndAtServerMs = null;
+                int elapsedMs = 0;
+                final updatedAtRaw = rec['updatedAt']?.toString();
+                final remoteServerUpdatedAt = updatedAtRaw != null
+                    ? DateTime.tryParse(updatedAtRaw)?.toUtc()
+                    : null;
+                if (serverNow != null && remoteServerUpdatedAt != null) {
+                  final int serverNowMs =
+                      serverNow.toUtc().millisecondsSinceEpoch +
+                      (serverNow.millisecond == 0 ? 500 : 0);
+                  final int remoteUpdatedMs =
+                      remoteServerUpdatedAt.millisecondsSinceEpoch;
+                  elapsedMs = math.max(0, serverNowMs - remoteUpdatedMs);
+                } else {
+                  final nowMs = DateTime.now().millisecondsSinceEpoch;
+                  elapsedMs = math.max(0, nowMs - at);
+                }
+                targetRemainingMs = baseRemMs - elapsedMs;
+              }
+              final bool alreadyRunningSmoothly =
+                  wasRunning &&
+                  dur == prevDur &&
+                  state.timerAnchorRemainingMs != null &&
+                  state.timerStopwatch.isRunning &&
+                  (targetRemainingMs - state.currentTimerRemainingMs).abs() <
+                      300;
+              if (!alreadyRunningSmoothly) {
+                state.anchorRunningTimerMs(targetRemainingMs);
+              }
+              if (state.activeTimer == null || !state.activeTimer!.isActive) {
+                _startLocalDisplayTimer(targetArena, state);
+              }
+            } else {
+              state.activeTimer?.cancel();
+              state.activeTimer = null;
+              state.pauseOrStopTimerAnchor(
+                overrideRemainingMs: rms ?? (rem * 1000),
+              );
+            }
+            if (emittedAction != 'ATHLETE_SELECTED') {
+              emittedAction = 'TIMEKEEPER_TIMER_SYNC';
+            }
+            changed = true;
           }
-          if (emittedAction != 'ATHLETE_SELECTED') {
-            emittedAction = 'TIMEKEEPER_TIMER_SYNC';
-          }
-          changed = true;
         }
       }
     }
@@ -1344,6 +1596,7 @@ class GelanggangSyncService extends ChangeNotifier {
         final remoteCurrentJurus = (data['cj'] as num?)?.toInt();
         final remoteTotalJurus = (data['tj'] as num?)?.toInt();
         final remoteJurusLabel = data['jl']?.toString();
+        final remoteActivityTick = (data['act'] as num?)?.toInt() ?? 0;
 
         state.juriScores[juriNum] = {
           'score': remoteScore,
@@ -1355,6 +1608,7 @@ class GelanggangSyncService extends ChangeNotifier {
           'isReady': remoteStatus != 'not_ready',
           'status': remoteStatus,
           'submitted': remoteSub,
+          'activityTick': remoteActivityTick,
         };
         changed = true;
       }
@@ -1427,7 +1681,9 @@ class GelanggangSyncService extends ChangeNotifier {
           if (!visible) {
             if (state.winnerAnnouncement != null) {
               state.winnerAnnouncement = null;
-              emittedAction = 'WINNERS_CLEARED';
+              if (emittedAction != 'ATHLETE_SELECTED') {
+                emittedAction = 'WINNERS_CLEARED';
+              }
               changed = true;
             }
           } else {
@@ -1641,8 +1897,8 @@ class GelanggangSyncService extends ChangeNotifier {
         state.timerModeTitle = 'Standar (03:00)';
       }
     }
-    state.timerRemainingSeconds = state.targetDurationSeconds;
     state.timerStatus = 'standby';
+    state.resetTimerAnchor(state.targetDurationSeconds);
     final existingScore = getAthleteScore(athlete, arenaCode: targetArena);
     state.isMatchFinalized = existingScore != null;
     state.officialFinalScore = existingScore ?? 0.0;
@@ -1792,7 +2048,7 @@ class GelanggangSyncService extends ChangeNotifier {
     final targetArena = normalizeArenaCode(arenaCode ?? _activeArenaCode);
     final state = _ensureArenaState(targetArena);
     final devId = customDeviceId ?? _deviceId;
-    final int count = state.activeJuriCount > 0 ? state.activeJuriCount : 8;
+    final int count = state.activeJuriCount > 0 ? state.activeJuriCount : 4;
     return List.generate(
       count,
       (i) => i + 1,
@@ -1859,6 +2115,8 @@ class GelanggangSyncService extends ChangeNotifier {
         (current['score'] as num?)?.toDouble() ??
         state.defaultBaseScore;
     final normalizedScore = (rawScore * 100.0).round() / 100.0;
+    final nextActivityTick =
+        ((current['activityTick'] as num?)?.toInt() ?? 0) + 1;
     state.juriScores[juriNumber] = {
       ...current,
       'score': normalizedScore,
@@ -1871,11 +2129,12 @@ class GelanggangSyncService extends ChangeNotifier {
       'jurusLabel': jurusLabel ?? current['jurusLabel'],
       'isReady': true,
       'status': 'scoring',
+      'activityTick': nextActivityTick,
     };
     _pushJuriState(
       targetArena,
       juriNumber,
-      debounce: const Duration(milliseconds: 250),
+      debounce: const Duration(milliseconds: 150),
     );
     _emitSync('JURI_SCORING_IN_PROGRESS', targetArena);
   }
@@ -1900,6 +2159,8 @@ class GelanggangSyncService extends ChangeNotifier {
     final normalizedKemantapan = kemantapan != null
         ? (kemantapan * 100.0).round() / 100.0
         : null;
+    final nextActivityTick =
+        ((current['activityTick'] as num?)?.toInt() ?? 0) + 1;
     state.juriScores[juriNumber] = {
       'score': normalizedScore,
       'kebenaran': normalizedKebenaran,
@@ -1910,6 +2171,7 @@ class GelanggangSyncService extends ChangeNotifier {
       'isReady': true,
       'status': 'submitted',
       'submitted': true,
+      'activityTick': nextActivityTick,
       'updatedAt': DateTime.now().toIso8601String(),
     };
     _pushJuriState(targetArena, juriNumber);
@@ -1934,8 +2196,16 @@ class GelanggangSyncService extends ChangeNotifier {
   void timekeeperStartTimer({String? arenaCode}) {
     final targetArena = normalizeArenaCode(arenaCode ?? _activeArenaCode);
     final state = _ensureArenaState(targetArena);
+    if (state.timerStatus == 'running' &&
+        state.activeTimer != null &&
+        state.activeTimer!.isActive) {
+      return;
+    }
+    final int startMs =
+        state.timerAnchorRemainingMs ?? (state.timerRemainingSeconds * 1000);
     state.isTimerAuthority = true;
     state.timerStatus = 'running';
+    state.anchorRunningTimerMs(startMs);
 
     _startLocalDisplayTimer(targetArena, state);
     _startTimerHeartbeat(targetArena, state);
@@ -1951,6 +2221,7 @@ class GelanggangSyncService extends ChangeNotifier {
     state.activeTimer?.cancel();
     state.activeTimer = null;
     _stopTimerHeartbeat(state);
+    state.pauseOrStopTimerAnchor();
     state.timerStatus = 'paused';
     _pushTimerState(targetArena);
     _emitSync('TIMEKEEPER_TIMER_SYNC', targetArena);
@@ -1964,6 +2235,7 @@ class GelanggangSyncService extends ChangeNotifier {
     state.activeTimer?.cancel();
     state.activeTimer = null;
     _stopTimerHeartbeat(state);
+    state.pauseOrStopTimerAnchor();
     state.timerStatus = 'stopped';
     _pushTimerState(targetArena);
     _emitSync('TIMEKEEPER_TIMER_SYNC', targetArena);
@@ -1977,8 +2249,8 @@ class GelanggangSyncService extends ChangeNotifier {
     state.activeTimer?.cancel();
     state.activeTimer = null;
     _stopTimerHeartbeat(state);
-    state.timerRemainingSeconds = state.targetDurationSeconds;
     state.timerStatus = 'standby';
+    state.resetTimerAnchor(state.targetDurationSeconds);
     _pushTimerState(targetArena);
     _emitSync('TIMEKEEPER_TIMER_SYNC', targetArena);
   }
@@ -1997,9 +2269,9 @@ class GelanggangSyncService extends ChangeNotifier {
     state.activeTimer = null;
     _stopTimerHeartbeat(state);
     state.targetDurationSeconds = durationSeconds;
-    state.timerRemainingSeconds = durationSeconds;
     state.timerModeTitle = modeTitle;
     state.timerStatus = 'standby';
+    state.resetTimerAnchor(durationSeconds);
     _pushTimerState(targetArena);
     _emitSync('TIMEKEEPER_TIMER_SYNC', targetArena);
   }
@@ -2015,7 +2287,6 @@ class GelanggangSyncService extends ChangeNotifier {
     final targetArena = normalizeArenaCode(arenaCode ?? _activeArenaCode);
     final state = _ensureArenaState(targetArena);
     state.isTimerAuthority = true;
-    state.timerRemainingSeconds = remainingSeconds;
     state.timerStatus = status;
     if (targetDurationSeconds != null) {
       state.targetDurationSeconds = targetDurationSeconds;
@@ -2024,15 +2295,16 @@ class GelanggangSyncService extends ChangeNotifier {
       state.timerModeTitle = modeTitle;
     }
     if (status == 'running') {
-      if (state.activeTimer == null || !state.activeTimer!.isActive) {
-        timekeeperStartTimer(arenaCode: targetArena);
-        return;
-      }
+      state.anchorRunningTimerMs(remainingSeconds * 1000);
+      _startLocalDisplayTimer(targetArena, state);
       _startTimerHeartbeat(targetArena, state);
     } else {
       state.activeTimer?.cancel();
       state.activeTimer = null;
       _stopTimerHeartbeat(state);
+      state.pauseOrStopTimerAnchor(
+        overrideRemainingMs: remainingSeconds * 1000,
+      );
     }
     _pushTimerState(targetArena);
     _emitSync('TIMEKEEPER_TIMER_SYNC', targetArena);
@@ -2069,7 +2341,7 @@ class GelanggangSyncService extends ChangeNotifier {
     }
   }
 
-  /// 8. Dewan mengatur jumlah juri yang bertugas (3, 4, 5, 8, atau 10)
+  /// 8. Dewan mengatur jumlah juri yang bertugas (4 atau 6)
   /// Dewan adalah otoritas utama; semua perangkat (Juri, Timekeeper, Monitoring) sinkron ke sini.
   void setActiveJuriCount(int count, {String? arenaCode}) {
     final targetArena = normalizeArenaCode(arenaCode ?? _activeArenaCode);

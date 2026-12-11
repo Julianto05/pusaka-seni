@@ -1056,7 +1056,7 @@ class _DewanPanelViewState extends State<DewanPanelView> {
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
                     child: Row(
-                      children: [3, 4, 5, 8, 10].map((count) {
+                      children: [4, 6].map((count) {
                         final bool isSelected = currentCount == count;
                         return Padding(
                           padding: const EdgeInsets.only(right: 6),

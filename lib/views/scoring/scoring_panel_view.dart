@@ -29,6 +29,8 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
   // Active Category & Athlete
   late SeniCategory _category;
   late AthleteModel _athlete;
+  String _lastMatchVersion = '';
+  String _lastMatchKey = '';
 
   // Baku State (Tunggal & Beregu)
   late List<JurusModel> _jurusList;
@@ -57,11 +59,12 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
     final state = sync.getArenaState(_arenaCode);
     _athlete = state.athlete;
     _category = state.category;
+    _lastMatchVersion = state.matchVersion;
+    _lastMatchKey = _buildMatchKey(state);
     sync.addListener(_handleGelanggangSync);
     sync.startRealtimeSync(arenaCode: _arenaCode);
 
-    final String matchKey =
-        '${_athlete.id}_${_athlete.partai}_${_category.name}';
+    final String matchKey = _lastMatchKey;
     final saved = sync.getJuriOngoingSession(
       _juriNumber,
       arenaCode: _arenaCode,
@@ -90,6 +93,19 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
     super.dispose();
   }
 
+  String _buildMatchKey(GelanggangArenaState state) =>
+      '${state.matchVersion}|${state.athlete.documentId}|${state.athlete.id}|${state.athlete.partai}|${state.category.name}';
+
+  void _closeOpenPopups() {
+    if (!mounted) return;
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).popUntil((route) => route is! PopupRoute);
+    _isReadyPopupShowing = false;
+    _isSummaryPopupShowing = false;
+  }
+
   void _handleGelanggangSync() {
     final sync = GelanggangSyncService.instance;
     if (sync.lastSyncArenaCode != null &&
@@ -107,15 +123,21 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
       }
       sync.setSelectedJuriNumber(clamped);
     }
-    if (sync.lastSyncAction == 'ATHLETE_SELECTED') {
+
+    final String currentMatchKey = _buildMatchKey(state);
+    final bool matchChanged =
+        sync.lastSyncAction == 'ATHLETE_SELECTED' ||
+        (state.matchVersion.isNotEmpty &&
+            state.matchVersion != _lastMatchVersion) ||
+        currentMatchKey != _lastMatchKey;
+
+    if (matchChanged) {
       if (mounted) {
-        // Tutup popup ringkasan skor atau ready popup yang sedang terbuka
-        if ((_isReadyPopupShowing || _isSummaryPopupShowing) &&
-            Navigator.of(context).canPop()) {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
-        _isReadyPopupShowing = false;
-        _isSummaryPopupShowing = false;
+        // Tutup semua popup/dialog yang sedang terbuka (ringkasan skor, ready, info kemantapan, dll.)
+        _closeOpenPopups();
+
+        _lastMatchVersion = state.matchVersion;
+        _lastMatchKey = currentMatchKey;
 
         setState(() {
           _athlete = state.athlete;
@@ -126,7 +148,9 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
         });
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
+          if (mounted &&
+              !_isReadyPopupShowing &&
+              !sync.isJuriReady(_juriNumber, arenaCode: _arenaCode)) {
             _showJuriReadyPopup();
           }
         });
@@ -161,10 +185,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
       if (_isSummaryPopupShowing &&
           (sync.lastSyncAction == 'MATCH_FINALIZED' ||
               state.isMatchFinalized)) {
-        if (mounted && Navigator.of(context, rootNavigator: true).canPop()) {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
-        _isSummaryPopupShowing = false;
+        _closeOpenPopups();
         if (mounted) {
           ScaffoldMessenger.of(context).removeCurrentSnackBar();
           ScaffoldMessenger.of(context).showSnackBar(
@@ -179,20 +200,18 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
       }
 
       // Jika Dewan mereset slot juri ini sehingga status kembali not_ready,
-      // tutup popup ringkasan (jika ada) dan tampilkan ulang popup READY.
+      // tutup popup ringkasan (jika ada), reset tampilan ke penilaian awal, dan tampilkan ulang popup READY.
       if ((sync.lastSyncAction == 'JURI_CLAIM_RELEASED' ||
               sync.lastSyncAction == 'JURI_CLAIMS_CLEARED') &&
           !sync.isJuriReady(_juriNumber, arenaCode: _arenaCode)) {
-        if (_isSummaryPopupShowing &&
-            mounted &&
-            Navigator.of(context, rootNavigator: true).canPop()) {
-          Navigator.of(context, rootNavigator: true).pop();
-          _isSummaryPopupShowing = false;
+        if (_isSummaryPopupShowing) {
+          _closeOpenPopups();
         }
         if (mounted) {
           setState(() {
             _isScoreSubmitted = false;
             _lastSubmittedData = null;
+            _initCategoryState();
           });
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted &&
@@ -775,7 +794,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
   void _saveOngoingSession() {
     final sync = GelanggangSyncService.instance;
     final state = sync.getArenaState(_arenaCode);
-    final matchKey = '${_athlete.id}_${_athlete.partai}_${_category.name}';
+    final matchKey = _buildMatchKey(state);
     sync.saveJuriOngoingSession(
       juriNumber: _juriNumber,
       arenaCode: _arenaCode,
@@ -1818,6 +1837,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                         Expanded(
                           child: _category.isBaku
                               ? ScoringBakuWidget(
+                                  key: ValueKey('baku_$_lastMatchKey'),
                                   athlete: _athlete,
                                   juriNumber: _juriNumber,
                                   category: _category,
@@ -1839,6 +1859,7 @@ class _ScoringPanelViewState extends State<ScoringPanelView> {
                                   onSubmitFinalScore: _handleSubmitFinalBaku,
                                 )
                               : ScoringGandaWidget(
+                                  key: ValueKey('ganda_$_lastMatchKey'),
                                   athlete: _athlete,
                                   juriNumber: _juriNumber,
                                   category: _category,
